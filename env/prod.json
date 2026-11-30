@@ -1,0 +1,7 @@
+{
+  "ENV": "production",
+  "CATALOGUE_HOST": "openlibrary.org",
+  "API_HOST": "6b0dc0fe895470b8a160d5f9.mockapi.io",
+  "API_PREFIX": "/api/v1",
+  "USE_FAKES": "false"
+}
