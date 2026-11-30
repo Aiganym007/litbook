@@ -3,12 +3,15 @@ import '../../../core/api/api_exception.dart';
 import '../models/book.dart';
 import '../models/book_details.dart';
 import '../models/catalogue_result.dart';
+import '../storage/catalogue_cache.dart';
 import 'catalogue_repository.dart';
 
 class HttpCatalogueRepository implements CatalogueRepository {
   final ApiClient _api;
+  final CatalogueCache _cache;
 
-  HttpCatalogueRepository(this._api);
+  HttpCatalogueRepository(this._api, {CatalogueCache? cache})
+    : _cache = cache ?? CatalogueCache();
 
   @override
   Future<CatalogueResult> search({
@@ -32,23 +35,41 @@ class HttpCatalogueRepository implements CatalogueRepository {
       parameters[parameter] = query.trim();
     }
 
-    final response = await _api.get('/search.json', query: parameters);
+    try {
+      final response = await _api.get('/search.json', query: parameters);
 
+      final books = _parseBooks(response);
+
+      await _cache.save(books);
+
+      return CatalogueResult(books: books);
+    } on NoConnectionException {
+      final cachedBooks = await _cache.read();
+
+      if (cachedBooks == null) {
+        rethrow;
+      }
+
+      return CatalogueResult(books: cachedBooks, isStale: true);
+    }
+  }
+
+  List<Book> _parseBooks(dynamic response) {
     try {
       final json = response as Map<String, dynamic>;
       final docs = json['docs'] as List<dynamic>;
 
-      final books = docs.asMap().entries.map((entry) {
-        try {
-          return Book.fromJson(entry.value as Map<String, dynamic>);
-        } on TypeError catch (error) {
-          throw BadResponseException('Catalogue docs[${entry.key}]: $error');
-        } on FormatException catch (error) {
-          throw BadResponseException('Catalogue docs[${entry.key}]: $error');
-        }
-      }).toList();
-
-      return CatalogueResult(books: List<Book>.unmodifiable(books));
+      return List<Book>.unmodifiable(
+        docs.asMap().entries.map((entry) {
+          try {
+            return Book.fromJson(entry.value as Map<String, dynamic>);
+          } on TypeError catch (error) {
+            throw BadResponseException('Catalogue docs[${entry.key}]: $error');
+          } on FormatException catch (error) {
+            throw BadResponseException('Catalogue docs[${entry.key}]: $error');
+          }
+        }),
+      );
     } on TypeError catch (error) {
       throw BadResponseException('Catalogue docs: $error');
     }

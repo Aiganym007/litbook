@@ -172,7 +172,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         const SizedBox(height: 12),
         if (state.isStale)
           const MaterialBanner(
-            content: Text('Offline — showing saved catalogue'),
+            content: Text('Offline — showing the last saved results'),
             actions: [SizedBox.shrink()],
           ),
         const _BookCount(),
