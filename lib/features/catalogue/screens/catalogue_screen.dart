@@ -1,4 +1,5 @@
 import '../../library/reader/pdf_library_screen.dart';
+import '../../library/reader/epub_library_screen.dart';
 
 import 'dart:async';
 
@@ -190,6 +191,20 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
       appBar: AppBar(
         title: const Text('LitBook'),
         actions: [
+          IconButton(
+            tooltip: 'EPUB Library',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: () {
+              unawaited(
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const EpubLibraryScreen(),
+                  ),
+                ),
+              );
+            },
+          ),
+
           IconButton(
             tooltip: 'PDF Library',
             icon: const Icon(Icons.local_library_outlined),
