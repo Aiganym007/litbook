@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/local_epub_book.dart';
 import '../models/reader_chapter.dart';
+import 'epub_html_parser.dart';
 
 class EpubStorage {
   static const _storageKey = 'local_epub_books';
@@ -79,12 +80,7 @@ class EpubStorage {
     void addChapter(String? title, String? content) {
       if (content == null || content.trim().isEmpty) return;
 
-      final normalizedContent = content.replaceAll(
-        RegExp(r'<title\s*/\s*>', caseSensitive: false),
-        '<title></title>',
-      );
-
-      final document = html.parse(normalizedContent);
+      final document = EpubHtmlParser.parse(content);
 
       for (final element in document.querySelectorAll('script, style, head')) {
         element.remove();
@@ -159,12 +155,7 @@ class EpubStorage {
 
       final content = utf8.decode(file.content, allowMalformed: true);
 
-      final normalizedContent = content.replaceAll(
-        RegExp(r'<title\s*/\s*>', caseSensitive: false),
-        '<title></title>',
-      );
-
-      final document = html.parse(normalizedContent);
+      final document = EpubHtmlParser.parse(content);
 
       for (final element in document.querySelectorAll('script, style, head')) {
         element.remove();

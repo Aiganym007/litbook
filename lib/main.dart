@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import 'core/api/api_client.dart';
@@ -20,8 +19,7 @@ void main() {
   final CatalogueRepository repository = Env.useFakes
       ? FakeCatalogueRepository()
       : HttpCatalogueRepository(
-          ApiClient(
-            http.Client(),
+          ApiClient.network(
             host: Env.catalogueHost,
             secureStore: SecureStore(),
             authenticated: false,

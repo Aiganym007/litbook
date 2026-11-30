@@ -24,6 +24,19 @@ class ApiClient {
     this.authenticated = true,
   });
 
+  factory ApiClient.network({
+    required String host,
+    required SecureStore secureStore,
+    bool authenticated = true,
+  }) {
+    return ApiClient(
+      http.Client(),
+      host: host,
+      secureStore: secureStore,
+      authenticated: authenticated,
+    );
+  }
+
   Future<dynamic> get(String path, {Map<String, String>? query}) {
     return _send('GET', path, query: query);
   }
