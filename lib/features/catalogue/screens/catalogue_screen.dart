@@ -1,3 +1,5 @@
+import '../../library/reader/pdf_library_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -185,7 +187,24 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
     final state = context.watch<CatalogueNotifier>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('LitBook')),
+      appBar: AppBar(
+        title: const Text('LitBook'),
+        actions: [
+          IconButton(
+            tooltip: 'PDF Library',
+            icon: const Icon(Icons.local_library_outlined),
+            onPressed: () {
+              unawaited(
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PdfLibraryScreen(),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
