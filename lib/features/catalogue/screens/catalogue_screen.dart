@@ -1,0 +1,214 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/widgets/empty_view.dart';
+import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/loading_view.dart';
+import '../models/book.dart';
+import '../state/catalogue_notifier.dart';
+import '../widgets/book_card.dart';
+
+class CatalogueScreen extends StatefulWidget {
+  const CatalogueScreen({super.key});
+
+  @override
+  State<CatalogueScreen> createState() => _CatalogueScreenState();
+}
+
+class _CatalogueScreenState extends State<CatalogueScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  String _searchBy = 'all';
+
+  void _search() {
+    FocusScope.of(context).unfocus();
+
+    unawaited(
+      context.read<CatalogueNotifier>().load(
+        query: _searchController.text,
+        searchBy: _searchBy,
+      ),
+    );
+  }
+
+  void _clear() {
+    _searchController.clear();
+    _search();
+  }
+
+  void _openBook(Book book) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(book.title)));
+  }
+
+  Widget _searchField(bool loading) {
+    return TextField(
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
+      onSubmitted: (_) {
+        if (!loading) _search();
+      },
+      decoration: InputDecoration(
+        hintText: 'Search books...',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: IconButton(
+          onPressed: loading ? null : _search,
+          icon: loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.arrow_forward),
+        ),
+      ),
+    );
+  }
+
+  Widget _filters(bool loading) {
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final option in ['all', 'title', 'author'])
+          ChoiceChip(
+            label: Text(option[0].toUpperCase() + option.substring(1)),
+            selected: _searchBy == option,
+            onSelected: loading
+                ? null
+                : (_) {
+                    setState(() => _searchBy = option);
+                    _search();
+                  },
+          ),
+      ],
+    );
+  }
+
+  Widget _bookList(CatalogueNotifier state) {
+    return RefreshIndicator(
+      onRefresh: state.refresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 600) {
+            return GridView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 220,
+                childAspectRatio: 0.62,
+              ),
+              itemCount: state.books.length,
+              itemBuilder: (context, index) {
+                final book = state.books[index];
+
+                return BookCard(
+                  book: book,
+                  gridMode: true,
+                  onTap: () => _openBook(book),
+                );
+              },
+            );
+          }
+
+          return ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: state.books.length,
+            separatorBuilder: (_, _) => const Divider(),
+            itemBuilder: (context, index) {
+              final book = state.books[index];
+
+              return BookCard(book: book, onTap: () => _openBook(book));
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _content(CatalogueNotifier state) {
+    if (state.loading) return const LoadingView();
+
+    final error = state.error;
+
+    if (error != null) {
+      return ErrorView(error: error, onRetry: () => unawaited(state.refresh()));
+    }
+
+    if (state.books.isEmpty) {
+      return EmptyView(
+        message: 'No books found. Try another search.',
+        actionLabel: 'Clear search',
+        onAction: _clear,
+      );
+    }
+
+    return _bookList(state);
+  }
+
+  Widget _header(CatalogueNotifier state) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Discover',
+          style: Theme.of(context).textTheme.headlineLarge
+              ?.copyWith(fontFamily: 'serif'),
+        ),
+        const Text('Find your next favourite book.'),
+        const SizedBox(height: 20),
+        _searchField(state.loading),
+        const SizedBox(height: 12),
+        _filters(state.loading),
+        const SizedBox(height: 12),
+        if (state.isStale)
+          const MaterialBanner(
+            content: Text('Offline — showing saved catalogue'),
+            actions: [SizedBox.shrink()],
+          ),
+        const _BookCount(),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<CatalogueNotifier>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('LitBook')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              _header(state),
+              const SizedBox(height: 12),
+              Expanded(child: _content(state)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+}
+
+class _BookCount extends StatelessWidget {
+  const _BookCount();
+
+  @override
+  Widget build(BuildContext context) {
+    // Select rebuilds this widget only when the count changes.
+    final count = context.select<CatalogueNotifier, int>(
+      (state) => state.count,
+    );
+
+    return Align(alignment: Alignment.centerLeft, child: Text('$count books'));
+  }
+}
