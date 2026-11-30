@@ -9,6 +9,7 @@ import '../../../core/widgets/loading_view.dart';
 import '../models/book.dart';
 import '../state/catalogue_notifier.dart';
 import '../widgets/book_card.dart';
+import 'book_details_screen.dart';
 
 class CatalogueScreen extends StatefulWidget {
   const CatalogueScreen({super.key});
@@ -39,8 +40,16 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
   }
 
   void _openBook(Book book) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(book.title)));
+    final notifier = context.read<CatalogueNotifier>();
+
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              BookDetailsScreen(book: book, loadDetails: notifier.getDetails),
+        ),
+      ),
+    );
   }
 
   Widget _searchField(bool loading) {

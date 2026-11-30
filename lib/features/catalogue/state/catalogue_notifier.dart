@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../models/book.dart';
+import '../models/book_details.dart';
 import '../repositories/catalogue_repository.dart';
 
 class CatalogueNotifier extends ChangeNotifier {
@@ -63,6 +64,10 @@ class CatalogueNotifier extends ChangeNotifier {
   }
 
   Future<void> refresh() => load();
+
+  Future<BookDetails> getDetails(String id) {
+    return _repository.getById(id);
+  }
 
   @override
   void dispose() {
