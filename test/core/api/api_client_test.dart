@@ -109,4 +109,48 @@ void main() {
 
     expect(result, isNull);
   });
+
+  test('Authenticated 401 invokes session expiration callback', () async {
+    var expired = false;
+
+    final api = ApiClient(
+      MockClient((request) async => http.Response('{}', 401)),
+      host: 'example.com',
+      secureStore: _TestSecureStore(),
+      authenticated: true,
+      onUnauthorized: () async {
+        expired = true;
+      },
+    );
+
+    await expectLater(
+      api.get('/library'),
+      throwsA(isA<UnauthorizedException>()),
+    );
+
+    expect(expired, isTrue);
+  });
+
+  test('Public API 401 does not expire user session', () async {
+    var expired = false;
+
+    final api = ApiClient(
+      MockClient((request) async => http.Response('{}', 401)),
+      host: 'example.com',
+      secureStore: _TestSecureStore(),
+      authenticated: false,
+      onUnauthorized: () async {
+        expired = true;
+      },
+    );
+
+    await expectLater(api.get('/books'), throwsA(isA<UnauthorizedException>()));
+
+    expect(expired, isFalse);
+  });
+}
+
+class _TestSecureStore extends SecureStore {
+  @override
+  Future<String?> readToken() async => 'test-token';
 }

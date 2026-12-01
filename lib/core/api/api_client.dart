@@ -14,6 +14,7 @@ class ApiClient {
   final String host;
   final SecureStore _secureStore;
   final bool authenticated;
+  final Future<void> Function()? onUnauthorized;
 
   static const Duration _timeout = Duration(seconds: 10);
 
@@ -22,18 +23,21 @@ class ApiClient {
     required this.host,
     required this._secureStore,
     this.authenticated = true,
+    this.onUnauthorized,
   });
 
   factory ApiClient.network({
     required String host,
     required SecureStore secureStore,
     bool authenticated = true,
+    Future<void> Function()? onUnauthorized,
   }) {
     return ApiClient(
       http.Client(),
       host: host,
       secureStore: secureStore,
       authenticated: authenticated,
+      onUnauthorized: onUnauthorized,
     );
   }
 
@@ -98,6 +102,10 @@ class ApiClient {
 
       statusCode = response.statusCode;
 
+      if (response.statusCode == 401 && authenticated) {
+        await onUnauthorized?.call();
+      }
+
       _check(response, method);
 
       return _decode(response);
@@ -159,6 +167,9 @@ class ApiClient {
     try {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
+      if (kDebugMode) {
+        log('Invalid JSON response body', name: 'api');
+      }
       throw const BadResponseException();
     }
   }

@@ -41,11 +41,13 @@ void main() {
         );
 
   final AuthRepository authRepository = FakeAuthRepository(secureStore);
+  final authNotifier = AuthNotifier(authRepository);
 
   runApp(
     LitBookApp(
       repository: repository,
       authRepository: authRepository,
+      authNotifier: authNotifier,
       libraryRepositoryFactory: () {
         if (Env.useFakes) {
           return FakeLibraryRepository();
@@ -56,6 +58,7 @@ void main() {
             host: Env.host,
             secureStore: secureStore,
             authenticated: true,
+            onUnauthorized: authNotifier.expireSession,
           ),
         );
       },
@@ -66,12 +69,14 @@ void main() {
 class LitBookApp extends StatelessWidget {
   final CatalogueRepository repository;
   final AuthRepository? authRepository;
+  final AuthNotifier? authNotifier;
   final LibraryRepository Function()? libraryRepositoryFactory;
 
   const LitBookApp({
     super.key,
     required this.repository,
     this.authRepository,
+    this.authNotifier,
     this.libraryRepositoryFactory,
   });
 
@@ -90,9 +95,11 @@ class LitBookApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<AuthNotifier>(
           create: (_) {
-            final notifier = AuthNotifier(
-              authRepository ?? FakeAuthRepository(SecureStore()),
-            );
+            final notifier =
+                authNotifier ??
+                AuthNotifier(
+                  authRepository ?? FakeAuthRepository(SecureStore()),
+                );
 
             unawaited(notifier.restoreSession());
 

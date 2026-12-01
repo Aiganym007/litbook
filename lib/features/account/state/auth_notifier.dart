@@ -96,6 +96,28 @@ class AuthNotifier extends ChangeNotifier {
     }
   }
 
+  bool _expiringSession = false;
+
+  Future<void> expireSession() async {
+    if (_disposed || _expiringSession || _user == null) return;
+
+    _expiringSession = true;
+    _status = AuthStatus.loading;
+    _notify();
+
+    try {
+      await _repository.logout();
+    } catch (_) {
+      debugPrint('Unable to delete expired session token.');
+    } finally {
+      _user = null;
+      _status = AuthStatus.unauthenticated;
+      _errorMessage = 'Your session has expired. Please sign in again.';
+      _expiringSession = false;
+      _notify();
+    }
+  }
+
   void clearError() {
     if (_disposed || _status != AuthStatus.error) return;
 
