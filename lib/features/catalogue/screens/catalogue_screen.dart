@@ -1,3 +1,7 @@
+import '../../free_books/repositories/free_books_repository_factory.dart';
+import '../../free_books/screens/free_books_screen.dart';
+import '../../free_books/state/free_books_notifier.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -70,6 +74,29 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
   void _clear() {
     _searchController.clear();
     _search();
+  }
+
+  void _openFreeBooks() {
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) {
+              final state = FreeBooksNotifier(
+                FreeBooksRepositoryFactory.createCatalogue(),
+              );
+
+              unawaited(state.load());
+
+              return state;
+            },
+            child: FreeBooksScreen(
+              downloader: FreeBooksRepositoryFactory.createDownloader(),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _openBook(Book book) {
@@ -237,6 +264,12 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
       appBar: AppBar(
         title: const Text('LitBook'),
         actions: [
+          TextButton.icon(
+            onPressed: _openFreeBooks,
+            icon: const Icon(Icons.auto_stories_outlined),
+            label: const Text('Free to Read'),
+          ),
+
           IconButton(
             tooltip: 'EPUB Library',
             icon: const Icon(Icons.menu_book_outlined),

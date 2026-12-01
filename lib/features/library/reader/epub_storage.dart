@@ -73,6 +73,46 @@ class EpubStorage {
     }
   }
 
+  Future<LocalEpubBook> importDownloadedEpub({
+    required File source,
+    required int gutenbergId,
+    required String title,
+  }) async {
+    if (gutenbergId <= 0) {
+      throw const FormatException('Invalid Gutenberg ID.');
+    }
+
+    final directory = await _directory();
+    final id = 'gutenberg_$gutenbergId';
+    final fileName = '$id.epub';
+    final destination = File('${directory.path}/$fileName');
+
+    final bytes = await source.readAsBytes();
+    final epub = await _readEpub(bytes);
+    final chapters = _readOrderedChapters(bytes, epub);
+
+    if (chapters.isEmpty) {
+      throw const FormatException('No readable chapters.');
+    }
+
+    try {
+      await source.copy(destination.path);
+
+      return LocalEpubBook(
+        id: id,
+        title: title,
+        fileName: fileName,
+        totalChapters: chapters.length,
+      );
+    } on Exception {
+      if (await destination.exists()) {
+        await destination.delete();
+      }
+
+      rethrow;
+    }
+  }
+
   Future<EpubBook?> _readEpub(List<int> bytes) async {
     try {
       return await EpubReader.readBook(bytes);

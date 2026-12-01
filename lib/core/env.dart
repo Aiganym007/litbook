@@ -23,4 +23,9 @@ abstract final class Env {
     'USE_FAKES',
     defaultValue: false,
   );
+
+  static const String gutendexHost = String.fromEnvironment(
+    'GUTENDEX_HOST',
+    defaultValue: 'gutendex.com',
+  );
 }

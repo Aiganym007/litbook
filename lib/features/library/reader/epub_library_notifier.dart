@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/local_epub_book.dart';
@@ -78,6 +80,44 @@ class EpubLibraryNotifier extends ChangeNotifier {
     }
   }, 'Could not import this EPUB.');
 
+  Future<LocalEpubBook?> importDownloadedEpub({
+    required File source,
+    required int gutenbergId,
+    required String title,
+  }) async {
+    final existing = findBook('gutenberg_$gutenbergId');
+
+    if (existing != null) return existing;
+
+    if (_busy || _disposed) return null;
+
+    LocalEpubBook? imported;
+
+    await _perform(() async {
+      final book = await _storage.importDownloadedEpub(
+        source: source,
+        gutenbergId: gutenbergId,
+        title: title,
+      );
+
+      final previous = _books;
+
+      _books = [..._books, book];
+
+      try {
+        await _save();
+      } catch (_) {
+        _books = previous;
+        await _storage.deleteBook(book);
+        rethrow;
+      }
+
+      imported = book;
+    }, 'Could not import downloaded EPUB.');
+
+    return imported;
+  }
+
   LocalEpubBook? findBook(String id) {
     for (final book in _books) {
       if (book.id == id) return book;
@@ -115,6 +155,32 @@ class EpubLibraryNotifier extends ChangeNotifier {
     await _replace(
       book.copyWith(
         currentChapter: chapter.clamp(0, book.totalChapters - 1).toInt(),
+        characterOffset: 0,
+        readCharacters: 0,
+        totalCharacters: 0,
+      ),
+    );
+  }
+
+  Future<void> changeReadingPosition({
+    required String id,
+    required int chapter,
+    required int characterOffset,
+    required int readCharacters,
+    required int totalCharacters,
+  }) async {
+    final book = findBook(id);
+
+    if (book == null || book.totalChapters <= 0) return;
+
+    final total = totalCharacters < 0 ? 0 : totalCharacters;
+
+    await _replace(
+      book.copyWith(
+        currentChapter: chapter.clamp(0, book.totalChapters - 1).toInt(),
+        characterOffset: characterOffset < 0 ? 0 : characterOffset,
+        readCharacters: readCharacters.clamp(0, total).toInt(),
+        totalCharacters: total,
       ),
     );
   }
