@@ -70,10 +70,13 @@ class LibraryNotifier extends ChangeNotifier {
   String _message(ApiException error) {
     return switch (error) {
       NoConnectionException() => 'No internet connection. Please try again.',
-      UnauthorizedException() => 'Your session is not authorized.',
-      NotFoundException() => 'The requested library item was not found.',
-      ClientException() => 'The request could not be completed.',
-      ServerException() => 'Server error. Please try again later.',
+      UnauthorizedException() =>
+        'Your session has expired. Please sign in again.',
+      NotFoundException() =>
+        'The requested library item is no longer available.',
+      ClientException(:final statusCode) => 'Request failed ($statusCode).',
+      ServerException(:final statusCode) =>
+        'Server error ($statusCode). Please try again.',
       BadResponseException() => 'The server returned invalid library data.',
     };
   }
@@ -124,7 +127,7 @@ class LibraryNotifier extends ChangeNotifier {
   Future<void> refresh() => load();
 
   Future<LibraryItem?> addItem(LibraryItem item) async {
-    if (_disposed || _isSaving || isLoading) {
+    if (_disposed || _isSaving || _status != LibraryStatus.loaded) {
       return null;
     }
 
@@ -165,7 +168,7 @@ class LibraryNotifier extends ChangeNotifier {
   }
 
   Future<LibraryItem?> updateItem(LibraryItem item) async {
-    if (_disposed || _isSaving || isLoading) {
+    if (_disposed || _isSaving || _status != LibraryStatus.loaded) {
       return null;
     }
 
@@ -215,7 +218,7 @@ class LibraryNotifier extends ChangeNotifier {
   }
 
   Future<bool> deleteItem(String id) async {
-    if (_disposed || _isSaving || isLoading) {
+    if (_disposed || _isSaving || _status != LibraryStatus.loaded) {
       return false;
     }
 
