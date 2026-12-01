@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -145,8 +147,13 @@ class ProfilePhotoService {
         if (await previousFile.exists()) {
           await previousFile.delete();
         }
-      } catch (_) {
-        // The new photo is already saved.
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint(
+            'Unable to remove previous profile photo: '
+            '${error.runtimeType}',
+          );
+        }
       }
     }
 

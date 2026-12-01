@@ -207,7 +207,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
   Future<void> _save() async {
     if (_isSaving || _allowPop) return;
 
-    if (!_formKey.currentState!.validate()) {
+    if (_formKey.currentState?.validate() != true) {
       return;
     }
 
@@ -257,6 +257,187 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
     _close(saved: true);
   }
 
+  List<Widget> _bookFields(bool busy) {
+    return [
+      if (widget.catalogueBook != null) ...[
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Book information was imported '
+              'from the catalogue. Complete '
+              'your reading details below.',
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      TextFormField(
+        controller: _titleController,
+        enabled: !busy,
+        maxLength: 200,
+        textInputAction: TextInputAction.next,
+        decoration: const InputDecoration(
+          labelText: 'Book Title',
+          prefixIcon: Icon(Icons.menu_book),
+          border: OutlineInputBorder(),
+        ),
+        validator: _requiredText,
+      ),
+      const SizedBox(height: 16),
+      TextFormField(
+        controller: _authorController,
+        enabled: !busy,
+        maxLength: 120,
+        textInputAction: TextInputAction.next,
+        decoration: const InputDecoration(
+          labelText: 'Author',
+          prefixIcon: Icon(Icons.person_outline),
+          border: OutlineInputBorder(),
+        ),
+        validator: _requiredText,
+      ),
+      const SizedBox(height: 16),
+      DropdownButtonFormField<String>(
+        initialValue: _status,
+        decoration: const InputDecoration(
+          labelText: 'Reading Status',
+          border: OutlineInputBorder(),
+        ),
+        items: const [
+          DropdownMenuItem(value: 'planned', child: Text('Want to Read')),
+          DropdownMenuItem(value: 'reading', child: Text('Currently Reading')),
+          DropdownMenuItem(value: 'completed', child: Text('Finished')),
+        ],
+        onChanged: busy
+            ? null
+            : (value) {
+                if (value == null) return;
+
+                setState(() {
+                  _status = value;
+                  _isDirty = true;
+                });
+              },
+      ),
+      const SizedBox(height: 16),
+    ];
+  }
+
+  List<Widget> _readingFields(bool busy) {
+    return [
+      TextFormField(
+        controller: _totalPagesController,
+        enabled: !busy,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Total Pages',
+          border: OutlineInputBorder(),
+        ),
+        validator: _validateTotalPages,
+      ),
+      const SizedBox(height: 16),
+      TextFormField(
+        controller: _pagesReadController,
+        enabled: !busy,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Pages Read',
+          border: OutlineInputBorder(),
+        ),
+        validator: _validatePagesRead,
+      ),
+      const SizedBox(height: 24),
+    ];
+  }
+
+  List<Widget> _ratingFields(BuildContext context, bool busy) {
+    return [
+      Text('Rating', style: Theme.of(context).textTheme.titleMedium),
+      Wrap(
+        children: List.generate(5, (index) {
+          final value = index + 1;
+
+          return IconButton(
+            tooltip: 'Rate $value out of 5',
+            onPressed: busy
+                ? null
+                : () {
+                    setState(() {
+                      _rating = value;
+                      _isDirty = true;
+                    });
+                  },
+            icon: Icon(
+              value <= (_rating ?? 0)
+                  ? Icons.star_rounded
+                  : Icons.star_border_rounded,
+              color: Colors.amber,
+              size: 32,
+            ),
+          );
+        }),
+      ),
+      TextButton(
+        onPressed: busy || _rating == null
+            ? null
+            : () {
+                setState(() {
+                  _rating = null;
+                  _isDirty = true;
+                });
+              },
+        child: const Text('Clear Rating'),
+      ),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        onPressed: busy ? null : _pickDate,
+        icon: const Icon(Icons.calendar_today),
+        label: Text('Date Added: $_dateLabel'),
+      ),
+      const SizedBox(height: 16),
+    ];
+  }
+
+  List<Widget> _formActions(bool busy) {
+    return [
+      TextFormField(
+        controller: _notesController,
+        enabled: !busy,
+        maxLines: 4,
+        maxLength: 1000,
+        decoration: const InputDecoration(
+          labelText: 'Notes',
+          alignLabelWithHint: true,
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 24),
+      FilledButton.icon(
+        onPressed: busy ? null : _save,
+        icon: _isSaving
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.save_outlined),
+        label: Text(
+          _isSaving
+              ? 'Saving...'
+              : _isEditing
+              ? 'Save Changes'
+              : 'Add Book',
+        ),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: busy ? null : _confirmDiscard,
+        child: const Text('Cancel'),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final busy = _isSaving || _allowPop;
@@ -278,176 +459,10 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                if (widget.catalogueBook != null) ...[
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        'Book information was imported '
-                        'from the catalogue. Complete '
-                        'your reading details below.',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                TextFormField(
-                  controller: _titleController,
-                  enabled: !busy,
-                  maxLength: 200,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Book Title',
-                    prefixIcon: Icon(Icons.menu_book),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: _requiredText,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _authorController,
-                  enabled: !busy,
-                  maxLength: 120,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Author',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: _requiredText,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: _status,
-                  decoration: const InputDecoration(
-                    labelText: 'Reading Status',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'planned',
-                      child: Text('Want to Read'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'reading',
-                      child: Text('Currently Reading'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'completed',
-                      child: Text('Finished'),
-                    ),
-                  ],
-                  onChanged: busy
-                      ? null
-                      : (value) {
-                          if (value == null) return;
-
-                          setState(() {
-                            _status = value;
-                            _isDirty = true;
-                          });
-                        },
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _totalPagesController,
-                  enabled: !busy,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Total Pages',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: _validateTotalPages,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _pagesReadController,
-                  enabled: !busy,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Pages Read',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: _validatePagesRead,
-                ),
-                const SizedBox(height: 24),
-                Text('Rating', style: Theme.of(context).textTheme.titleMedium),
-                Wrap(
-                  children: List.generate(5, (index) {
-                    final value = index + 1;
-
-                    return IconButton(
-                      tooltip: 'Rate $value out of 5',
-                      onPressed: busy
-                          ? null
-                          : () {
-                              setState(() {
-                                _rating = value;
-                                _isDirty = true;
-                              });
-                            },
-                      icon: Icon(
-                        value <= (_rating ?? 0)
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        color: Colors.amber,
-                        size: 32,
-                      ),
-                    );
-                  }),
-                ),
-                TextButton(
-                  onPressed: busy || _rating == null
-                      ? null
-                      : () {
-                          setState(() {
-                            _rating = null;
-                            _isDirty = true;
-                          });
-                        },
-                  child: const Text('Clear Rating'),
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : _pickDate,
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text('Date Added: $_dateLabel'),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _notesController,
-                  enabled: !busy,
-                  maxLines: 4,
-                  maxLength: 1000,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes',
-                    alignLabelWithHint: true,
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: busy ? null : _save,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save_outlined),
-                  label: Text(
-                    _isSaving
-                        ? 'Saving...'
-                        : _isEditing
-                        ? 'Save Changes'
-                        : 'Add Book',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: busy ? null : _confirmDiscard,
-                  child: const Text('Cancel'),
-                ),
+                ..._bookFields(busy),
+                ..._readingFields(busy),
+                ..._ratingFields(context, busy),
+                ..._formActions(busy),
               ],
             ),
           ),

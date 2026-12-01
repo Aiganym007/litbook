@@ -272,9 +272,111 @@ class _ProfileContent extends StatelessWidget {
     );
   }
 
+  List<Widget> _profileHeader(
+    BuildContext context,
+    ProfileNotifier profile,
+    ThemeData theme,
+  ) {
+    return [
+      const SizedBox(height: 20),
+      Center(child: _avatar(context, profile)),
+      const SizedBox(height: 16),
+      Center(
+        child: OutlinedButton.icon(
+          onPressed: profile.isLoading
+              ? null
+              : () {
+                  unawaited(_showPhotoOptions(context));
+                },
+          icon: const Icon(Icons.camera_alt_outlined),
+          label: const Text('Change Photo'),
+        ),
+      ),
+      const SizedBox(height: 20),
+      Text(
+        user.name,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        user.email,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodyLarge,
+      ),
+    ];
+  }
+
+  List<Widget> _accountInformation(ThemeData theme) {
+    return [
+      const SizedBox(height: 32),
+      const Divider(),
+      const SizedBox(height: 16),
+      Text('Account Information', style: theme.textTheme.titleLarge),
+      const SizedBox(height: 12),
+      Card(
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Full Name'),
+              subtitle: Text(user.name),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.email_outlined),
+              title: const Text('Email Address'),
+              subtitle: Text(user.email),
+            ),
+            const Divider(height: 1),
+            const ListTile(
+              leading: Icon(Icons.verified_user_outlined),
+              title: Text('Account Status'),
+              subtitle: Text('Signed in'),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _photoActions(
+    BuildContext context,
+    ProfileNotifier profile,
+    ThemeData theme,
+    String? errorMessage,
+  ) {
+    return [
+      const SizedBox(height: 16),
+      if (errorMessage != null)
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.info_outline, color: theme.colorScheme.error),
+            title: Text(errorMessage),
+            trailing: IconButton(
+              tooltip: 'Dismiss',
+              onPressed: profile.clearError,
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        ),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        onPressed: profile.isLoading
+            ? null
+            : () {
+                unawaited(_showPhotoOptions(context));
+              },
+        icon: const Icon(Icons.photo_library_outlined),
+        label: const Text('Manage Profile Photo'),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = context.watch<ProfileNotifier>();
+    final errorMessage = profile.errorMessage;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -283,86 +385,9 @@ class _ProfileContent extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const SizedBox(height: 20),
-            Center(child: _avatar(context, profile)),
-            const SizedBox(height: 16),
-            Center(
-              child: OutlinedButton.icon(
-                onPressed: profile.isLoading
-                    ? null
-                    : () {
-                        unawaited(_showPhotoOptions(context));
-                      },
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Change Photo'),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              user.name,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              user.email,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 32),
-            const Divider(),
-            const SizedBox(height: 16),
-            Text('Account Information', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 12),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.person_outline),
-                    title: const Text('Full Name'),
-                    subtitle: Text(user.name),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.email_outlined),
-                    title: const Text('Email Address'),
-                    subtitle: Text(user.email),
-                  ),
-                  const Divider(height: 1),
-                  const ListTile(
-                    leading: Icon(Icons.verified_user_outlined),
-                    title: Text('Account Status'),
-                    subtitle: Text('Signed in'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (profile.errorMessage != null)
-              Card(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.info_outline,
-                    color: theme.colorScheme.error,
-                  ),
-                  title: Text(profile.errorMessage!),
-                  trailing: IconButton(
-                    tooltip: 'Dismiss',
-                    onPressed: profile.clearError,
-                    icon: const Icon(Icons.close),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: profile.isLoading
-                  ? null
-                  : () {
-                      unawaited(_showPhotoOptions(context));
-                    },
-              icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('Manage Profile Photo'),
-            ),
+            ..._profileHeader(context, profile, theme),
+            ..._accountInformation(theme),
+            ..._photoActions(context, profile, theme, errorMessage),
           ],
         ),
       ),

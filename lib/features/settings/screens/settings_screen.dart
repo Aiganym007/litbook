@@ -182,6 +182,180 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  List<Widget> _accountSection(
+    BuildContext context,
+    AuthNotifier auth,
+    ThemeData theme,
+  ) {
+    return [
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text('Account', style: theme.textTheme.titleMedium),
+      ),
+      Card(
+        child: ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+          title: Text(auth.user?.name ?? 'User'),
+          subtitle: Text(auth.user?.email ?? 'Not signed in'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: auth.isAuthenticated
+              ? () {
+                  unawaited(
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProfileScreen(),
+                      ),
+                    ),
+                  );
+                }
+              : null,
+        ),
+      ),
+      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _appearanceSection(
+    BuildContext context,
+    SettingsNotifier settings,
+    ThemeData theme,
+  ) {
+    return [
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text('Appearance', style: theme.textTheme.titleMedium),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.palette_outlined),
+          title: const Text('Theme'),
+          subtitle: Text(settings.themeLabel),
+          trailing: settings.isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.chevron_right),
+          onTap: settings.isLoading
+              ? null
+              : () {
+                  unawaited(_selectTheme(context));
+                },
+        ),
+      ),
+      const SizedBox(height: 20),
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          'Catalogue Preferences',
+          style: theme.textTheme.titleMedium,
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.filter_list),
+          title: const Text('Default Search Filter'),
+          subtitle: Text(settings.filterLabel),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: settings.isLoading
+              ? null
+              : () => unawaited(_selectDefaultFilter(context)),
+        ),
+      ),
+      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _informationSection(BuildContext context, ThemeData theme) {
+    return [
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text('Information', style: theme.textTheme.titleMedium),
+      ),
+      Card(
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('About LitBook'),
+              subtitle: const Text('Application information and version'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                unawaited(
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AboutScreen(),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Open Source Licenses'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                showLicensePage(context: context, applicationName: 'LitBook');
+              },
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _errorSection(SettingsNotifier settings, ThemeData theme) {
+    return [
+      if (settings.errorMessage != null)
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
+            title: Text(settings.errorMessage ?? ''),
+            trailing: IconButton(
+              tooltip: 'Dismiss',
+              onPressed: settings.clearError,
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _logoutSection(
+    BuildContext context,
+    AuthNotifier auth,
+    ThemeData theme,
+  ) {
+    return [
+      if (auth.isAuthenticated)
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.logout, color: theme.colorScheme.error),
+            title: Text(
+              'Sign Out',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+            subtitle: const Text('End your current session'),
+            trailing: auth.isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.chevron_right),
+            onTap: auth.isLoading
+                ? null
+                : () {
+                    unawaited(_logout(context));
+                  },
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsNotifier>();
@@ -196,149 +370,11 @@ class SettingsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text('Account', style: theme.textTheme.titleMedium),
-            ),
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                title: Text(auth.user?.name ?? 'User'),
-                subtitle: Text(auth.user?.email ?? 'Not signed in'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: auth.isAuthenticated
-                    ? () {
-                        unawaited(
-                          Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const ProfileScreen(),
-                            ),
-                          ),
-                        );
-                      }
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text('Appearance', style: theme.textTheme.titleMedium),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.palette_outlined),
-                title: const Text('Theme'),
-                subtitle: Text(settings.themeLabel),
-                trailing: settings.isLoading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.chevron_right),
-                onTap: settings.isLoading
-                    ? null
-                    : () {
-                        unawaited(_selectTheme(context));
-                      },
-              ),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                'Catalogue Preferences',
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.filter_list),
-                title: const Text('Default Search Filter'),
-                subtitle: Text(settings.filterLabel),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: settings.isLoading
-                    ? null
-                    : () => unawaited(_selectDefaultFilter(context)),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text('Information', style: theme.textTheme.titleMedium),
-            ),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.info_outline),
-                    title: const Text('About LitBook'),
-                    subtitle: const Text('Application information and version'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      unawaited(
-                        Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AboutScreen(),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.description_outlined),
-                    title: const Text('Open Source Licenses'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      showLicensePage(
-                        context: context,
-                        applicationName: 'LitBook',
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (settings.errorMessage != null)
-              Card(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.error_outline,
-                    color: theme.colorScheme.error,
-                  ),
-                  title: Text(settings.errorMessage ?? ''),
-                  trailing: IconButton(
-                    tooltip: 'Dismiss',
-                    onPressed: settings.clearError,
-                    icon: const Icon(Icons.close),
-                  ),
-                ),
-              ),
-            if (auth.isAuthenticated)
-              Card(
-                child: ListTile(
-                  leading: Icon(Icons.logout, color: theme.colorScheme.error),
-                  title: Text(
-                    'Sign Out',
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                  subtitle: const Text('End your current session'),
-                  trailing: auth.isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.chevron_right),
-                  onTap: auth.isLoading
-                      ? null
-                      : () {
-                          unawaited(_logout(context));
-                        },
-                ),
-              ),
+            ..._accountSection(context, auth, theme),
+            ..._appearanceSection(context, settings, theme),
+            ..._informationSection(context, theme),
+            ..._errorSection(settings, theme),
+            ..._logoutSection(context, auth, theme),
           ],
         ),
       ),

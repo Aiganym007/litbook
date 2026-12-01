@@ -154,9 +154,9 @@ class LitBookApp extends StatelessWidget {
       child: _SessionApplication(
         libraryRepositoryFactory:
             libraryRepositoryFactory ??
-                (userId) => FakeLibraryRepository(
-                  initialItems: userId == 'demo-reader' ? null : [],
-                ),
+            (userId) => FakeLibraryRepository(
+              initialItems: userId == 'demo-reader' ? null : [],
+            ),
       ),
     );
   }

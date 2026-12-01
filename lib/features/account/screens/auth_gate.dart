@@ -47,13 +47,9 @@ class _AuthGateState extends State<AuthGate> {
     }
 
     if (_showSignUp) {
-      return SignUpScreen(
-        onSignIn: _openSignIn,
-      );
+      return SignUpScreen(onSignIn: _openSignIn);
     }
 
-    return LoginScreen(
-      onSignUp: _openSignUp,
-    );
+    return LoginScreen(onSignUp: _openSignUp);
   }
 }
