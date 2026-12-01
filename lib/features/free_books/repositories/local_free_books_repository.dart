@@ -39,8 +39,6 @@ class LocalFreeBooksRepository implements FreeBooksRepository {
 
   static Future<List<FreeBook>>? _catalogue;
 
-  static const _pageSize = 60;
-
   Future<List<FreeBook>> _loadCatalogue() async {
     try {
       return await (_catalogue ??= _readCatalogue());
@@ -88,6 +86,6 @@ class LocalFreeBooksRepository implements FreeBooksRepository {
       return words.every(searchable.contains);
     });
 
-    return List.unmodifiable(matches.take(_pageSize));
+    return List.unmodifiable(matches);
   }
 }

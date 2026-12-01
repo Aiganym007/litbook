@@ -1,3 +1,6 @@
+import '../../account/state/auth_notifier.dart';
+import '../../library/reader/reader_account_scope.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -26,7 +29,7 @@ class FreeBooksScreen extends StatefulWidget {
 class _FreeBooksScreenState extends State<FreeBooksScreen> {
   final _searchController = TextEditingController();
 
-  final _reader = EpubLibraryNotifier(EpubStorage());
+  late final EpubLibraryNotifier _reader;
 
   Timer? _debounce;
 
@@ -36,6 +39,14 @@ class _FreeBooksScreenState extends State<FreeBooksScreen> {
   @override
   void initState() {
     super.initState();
+
+    final userId = context.read<AuthNotifier?>()?.user?.id;
+
+    final scope = userId == null
+        ? 'unassigned'
+        : ReaderAccountScope.forUser(userId);
+
+    _reader = EpubLibraryNotifier(EpubStorage(accountScope: scope));
 
     unawaited(_reader.load());
   }
@@ -250,16 +261,99 @@ class _FreeBooksScreenState extends State<FreeBooksScreen> {
           return const Center(child: Text('No matching free books.'));
         }
 
+        final books = state.books;
+
         return RefreshIndicator(
           onRefresh: state.refresh,
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
-            itemCount: state.books.length,
-            itemBuilder: (_, index) => _bookCard(state.books[index]),
+            itemCount: books.length + (state.hasMore ? 1 : 0),
+            itemBuilder: (_, index) {
+              if (index == books.length) {
+                return Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: OutlinedButton(
+                    onPressed: state.loadMore,
+                    child: Text(
+                      'Load More (${books.length}/${state.bookCount})',
+                    ),
+                  ),
+                );
+              }
+
+              return _bookCard(books[index]);
+            },
           ),
         );
     }
+  }
+
+  Widget _filters(FreeBooksNotifier state) {
+    const languages = {
+      '': 'All languages',
+      'en': 'English',
+      'ru': 'Russian',
+      'fr': 'French',
+      'de': 'German',
+      'es': 'Spanish',
+      'it': 'Italian',
+      'pt': 'Portuguese',
+      'zh': 'Chinese',
+    };
+
+    const sorts = {
+      'catalogue': 'Catalogue order',
+      'title': 'Title A-Z',
+      'author': 'Author A-Z',
+    };
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          Wrap(
+            spacing: 16,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              DropdownButton<String>(
+                value: state.language,
+                items: languages.entries.map((entry) {
+                  return DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+
+                  _debounce?.cancel();
+
+                  unawaited(
+                    state.load(language: value, query: _searchController.text),
+                  );
+                },
+              ),
+              DropdownButton<String>(
+                value: state.sort,
+                items: sorts.entries.map((entry) {
+                  return DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) state.setSort(value);
+                },
+              ),
+            ],
+          ),
+          if (state.status == FreeBooksStatus.loaded)
+            Text('${state.bookCount} books found'),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
   }
 
   Widget _searchField() {
@@ -318,6 +412,7 @@ class _FreeBooksScreenState extends State<FreeBooksScreen> {
           child: Column(
             children: [
               _searchField(),
+              _filters(state),
               Expanded(child: _content(state)),
             ],
           ),

@@ -17,12 +17,18 @@ import 'epub_html_parser.dart';
 import 'epub_spine_parser.dart';
 
 class EpubStorage {
-  static const _storageKey = 'local_epub_books';
+  final String accountScope;
+
+  EpubStorage({this.accountScope = 'unassigned'});
+
+  String get _storageKey => 'local_epub_books_$accountScope';
 
   Future<Directory> _directory() async {
     final documents = await getApplicationDocumentsDirectory();
 
-    return Directory('${documents.path}/epub_books').create(recursive: true);
+    return Directory(
+      '${documents.path}/reader_accounts/$accountScope/epub_books',
+    ).create(recursive: true);
   }
 
   Future<LocalEpubBook?> importEpub() async {

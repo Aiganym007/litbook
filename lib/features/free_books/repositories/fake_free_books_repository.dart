@@ -11,27 +11,27 @@ class FakeFreeBooksRepository implements FreeBooksRepository {
 
   static const books = [
     FreeBook(
-      id: 1342,
-      title: 'Pride and Prejudice',
-      authors: ['Jane Austen'],
+      id: 900000001,
+      title: 'LitBook Demo One',
+      authors: ['LitBook'],
       languages: ['en'],
       copyright: false,
       epubUrl: 'https://example.com/1342.epub',
       downloadCount: 5000,
     ),
     FreeBook(
-      id: 84,
-      title: 'Frankenstein',
-      authors: ['Mary Shelley'],
+      id: 900000002,
+      title: 'LitBook Demo Two',
+      authors: ['LitBook'],
       languages: ['en'],
       copyright: false,
       epubUrl: 'https://example.com/84.epub',
       downloadCount: 4000,
     ),
     FreeBook(
-      id: 345,
-      title: 'Dracula',
-      authors: ['Bram Stoker'],
+      id: 900000003,
+      title: 'LitBook Demo Three',
+      authors: ['LitBook'],
       languages: ['en'],
       copyright: false,
       epubUrl: 'https://example.com/345.epub',
@@ -61,7 +61,7 @@ class FakeFreeBooksRepository implements FreeBooksRepository {
 
     return List.unmodifiable(
       books.where((book) {
-        return book.languages.contains(language) &&
+        return (language.isEmpty || book.languages.contains(language)) &&
             (book.title.toLowerCase().contains(normalized) ||
                 book.authorLabel.toLowerCase().contains(normalized));
       }),

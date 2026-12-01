@@ -1,3 +1,6 @@
+import '../../account/state/auth_notifier.dart';
+import '../../library/reader/reader_account_scope.dart';
+
 import '../../free_books/repositories/free_books_repository_factory.dart';
 import '../../free_books/screens/free_books_screen.dart';
 import '../../free_books/state/free_books_notifier.dart';
@@ -77,6 +80,12 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
   }
 
   void _openFreeBooks() {
+    final userId = context.read<AuthNotifier?>()?.user?.id;
+
+    final scope = userId == null
+        ? 'unassigned'
+        : ReaderAccountScope.forUser(userId);
+
     unawaited(
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -91,7 +100,9 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
               return state;
             },
             child: FreeBooksScreen(
-              downloader: FreeBooksRepositoryFactory.createDownloader(),
+              downloader: FreeBooksRepositoryFactory.createDownloader(
+                accountScope: scope,
+              ),
             ),
           ),
         ),

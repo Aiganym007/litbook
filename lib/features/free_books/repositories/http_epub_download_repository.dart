@@ -14,7 +14,9 @@ import 'epub_download_repository.dart';
 class HttpEpubDownloadRepository implements EpubDownloadRepository {
   final http.Client _client;
 
-  HttpEpubDownloadRepository(this._client);
+  final String accountScope;
+
+  HttpEpubDownloadRepository(this._client, {this.accountScope = 'unassigned'});
 
   static const _timeout = Duration(seconds: 30);
   static const _maxBytes = 50 * 1024 * 1024;
@@ -22,7 +24,9 @@ class HttpEpubDownloadRepository implements EpubDownloadRepository {
   Future<Directory> _directory() async {
     final documents = await getApplicationDocumentsDirectory();
 
-    final directory = Directory('${documents.path}/downloaded_epubs');
+    final directory = Directory(
+      '${documents.path}/reader_accounts/$accountScope/downloaded_epubs',
+    );
 
     await directory.create(recursive: true);
 

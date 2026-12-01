@@ -1,3 +1,5 @@
+import 'fake_epub_download_repository.dart';
+
 import 'package:http/http.dart' as http;
 
 import '../../../core/env.dart';
@@ -16,9 +18,14 @@ abstract final class FreeBooksRepositoryFactory {
     return LocalFreeBooksRepository();
   }
 
-  static EpubDownloadRepository? createDownloader() {
-    if (Env.useFakes) return null;
+  static EpubDownloadRepository? createDownloader({
+    required String accountScope,
+  }) {
+    if (Env.useFakes) return FakeEpubDownloadRepository();
 
-    return HttpEpubDownloadRepository(http.Client());
+    return HttpEpubDownloadRepository(
+      http.Client(),
+      accountScope: accountScope,
+    );
   }
 }

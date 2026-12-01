@@ -1,3 +1,6 @@
+import '../../account/state/auth_notifier.dart';
+import 'reader_account_scope.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,9 +16,15 @@ class EpubLibraryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final userId = context.read<AuthNotifier?>()?.user?.id;
+
+    final scope = userId == null
+        ? 'unassigned'
+        : ReaderAccountScope.forUser(userId);
+
     return ChangeNotifierProvider(
       create: (_) {
-        final state = EpubLibraryNotifier(EpubStorage());
+        final state = EpubLibraryNotifier(EpubStorage(accountScope: scope));
         unawaited(state.load());
         return state;
       },

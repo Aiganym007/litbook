@@ -8,11 +8,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/local_pdf_book.dart';
 
 class PdfStorage {
-  static const _storageKey = 'local_pdf_books';
+  final String accountScope;
+
+  PdfStorage({this.accountScope = 'unassigned'});
+
+  String get _storageKey => 'local_pdf_books_$accountScope';
 
   Future<Directory> _directory() async {
     final documents = await getApplicationDocumentsDirectory();
-    final directory = Directory('${documents.path}/pdf_books');
+    final directory = Directory(
+      '${documents.path}/reader_accounts/$accountScope/pdf_books',
+    );
 
     if (!await directory.exists()) {
       await directory.create(recursive: true);
