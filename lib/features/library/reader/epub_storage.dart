@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:developer';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:epubx/epubx.dart';
 import 'package:archive/archive.dart';
@@ -11,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/local_epub_book.dart';
 import '../models/reader_chapter.dart';
 import 'epub_html_parser.dart';
+import 'epub_spine_parser.dart';
 
 class EpubStorage {
   static const _storageKey = 'local_epub_books';
@@ -40,19 +44,15 @@ class EpubStorage {
         destination.openWrite(),
       );
 
-      final book = await EpubReader.readBook(await destination.readAsBytes());
-
-      var chapters = _extractChapters(book);
-
-      if (chapters.isEmpty) {
-        chapters = _extractFromArchive(await destination.readAsBytes());
-      }
+      final bytes = await destination.readAsBytes();
+      final book = await _readEpub(bytes);
+      final chapters = _readOrderedChapters(bytes, book);
 
       if (chapters.isEmpty) {
         throw const FormatException('No readable chapters.');
       }
 
-      final title = book.Title?.trim();
+      final title = book?.Title?.trim();
 
       return LocalEpubBook(
         id: id,
@@ -71,6 +71,44 @@ class EpubStorage {
       }
       rethrow;
     }
+  }
+
+  Future<EpubBook?> _readEpub(List<int> bytes) async {
+    try {
+      return await EpubReader.readBook(bytes);
+    } on Exception catch (error) {
+      if (kDebugMode) {
+        log(
+          'EPUB metadata reader failed: ${error.runtimeType}',
+          name: 'epub.storage',
+        );
+      }
+
+      return null;
+    }
+  }
+
+  List<ReaderChapter> _readOrderedChapters(List<int> bytes, EpubBook? book) {
+    try {
+      final ordered = EpubSpineParser.parse(bytes);
+
+      if (ordered.isNotEmpty) return ordered;
+    } on Exception catch (error) {
+      if (kDebugMode) {
+        log(
+          'EPUB spine parser failed: ${error.runtimeType}',
+          name: 'epub.storage',
+        );
+      }
+    }
+
+    if (book != null) {
+      final chapters = _extractChapters(book);
+
+      if (chapters.isNotEmpty) return chapters;
+    }
+
+    return _extractFromArchive(bytes);
   }
 
   List<ReaderChapter> _extractChapters(EpubBook book) {
@@ -195,13 +233,10 @@ class EpubStorage {
     final directory = await _directory();
     final file = File('${directory.path}/${book.fileName}');
 
-    final epub = await EpubReader.readBook(await file.readAsBytes());
+    final bytes = await file.readAsBytes();
+    final epub = await _readEpub(bytes);
 
-    final chapters = _extractChapters(epub);
-
-    if (chapters.isNotEmpty) return chapters;
-
-    return _extractFromArchive(await file.readAsBytes());
+    return _readOrderedChapters(bytes, epub);
   }
 
   Future<List<LocalEpubBook>> loadBooks() async {
