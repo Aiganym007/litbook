@@ -10,9 +10,28 @@ import '../../../core/widgets/loading_view.dart';
 import '../models/library_item.dart';
 import '../state/library_notifier.dart';
 import '../widgets/library_item_card.dart';
+import 'library_form_screen.dart';
 
 class MyLibraryScreen extends StatelessWidget {
   const MyLibraryScreen({super.key});
+
+  Future<void> _openForm(BuildContext context, {LibraryItem? item}) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => LibraryFormScreen(item: item)),
+    );
+
+    if (!context.mounted || saved != true) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          item == null
+              ? 'Book added to your library.'
+              : 'Book updated successfully.',
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmDelete(BuildContext context, LibraryItem item) async {
     final notifier = context.read<LibraryNotifier>();
@@ -41,9 +60,7 @@ class MyLibraryScreen extends StatelessWidget {
       },
     );
 
-    if (confirmed != true || !context.mounted) {
-      return;
-    }
+    if (confirmed != true || !context.mounted) return;
 
     final success = await notifier.deleteItem(item.id);
 
@@ -65,6 +82,8 @@ class MyLibraryScreen extends StatelessWidget {
     final library = context.watch<LibraryNotifier>();
     final theme = Theme.of(context);
 
+    final busy = library.isLoading || library.isSaving;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Library'),
@@ -80,15 +99,20 @@ class MyLibraryScreen extends StatelessWidget {
             ),
           IconButton(
             tooltip: 'Refresh library',
-            onPressed: library.isLoading || library.isSaving
-                ? null
-                : () async {
-                    await context.read<LibraryNotifier>().refresh();
-                  },
+            onPressed: busy ? null : () => unawaited(library.refresh()),
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
+      floatingActionButton: library.status == LibraryStatus.loaded && !busy
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                unawaited(_openForm(context));
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Book'),
+            )
+          : null,
       body: SafeArea(
         child: Column(
           children: [
@@ -170,10 +194,12 @@ class MyLibraryScreen extends StatelessWidget {
         message: isEmpty
             ? 'Your library is empty.'
             : 'No books match this filter.',
-        actionLabel: isEmpty ? 'Refresh' : 'Show All Books',
+        actionLabel: isEmpty ? 'Add Book' : 'Show All Books',
         onAction: () {
+          if (library.isSaving) return;
+
           if (isEmpty) {
-            unawaited(library.refresh());
+            unawaited(_openForm(context));
           } else {
             library.setFilter('all');
           }
@@ -185,7 +211,7 @@ class MyLibraryScreen extends StatelessWidget {
       onRefresh: library.refresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];
@@ -193,10 +219,15 @@ class MyLibraryScreen extends StatelessWidget {
           return LibraryItemCard(
             key: ValueKey(item.id),
             item: item,
+            onEdit: library.isSaving
+                ? null
+                : () {
+                    unawaited(_openForm(context, item: item));
+                  },
             onDelete: library.isSaving
                 ? null
-                : () async {
-                    await _confirmDelete(context, item);
+                : () {
+                    unawaited(_confirmDelete(context, item));
                   },
           );
         },

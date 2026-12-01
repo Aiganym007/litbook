@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../catalogue/models/book.dart';
 import '../models/library_item.dart';
 import '../state/library_notifier.dart';
 
 class LibraryFormScreen extends StatefulWidget {
   final LibraryItem? item;
+  final Book? catalogueBook;
 
-  const LibraryFormScreen({super.key, this.item});
+  const LibraryFormScreen({super.key, this.item, this.catalogueBook})
+    : assert(item == null || catalogueBook == null);
 
   @override
   State<LibraryFormScreen> createState() => _LibraryFormScreenState();
@@ -30,6 +33,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
   bool _isSaving = false;
   bool _isDirty = false;
   bool _allowPop = false;
+  bool _discardDialogOpen = false;
 
   bool get _isEditing => widget.item != null;
 
@@ -38,10 +42,15 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
     super.initState();
 
     final item = widget.item;
+    final book = widget.catalogueBook;
 
-    _titleController = TextEditingController(text: item?.title ?? '');
+    _titleController = TextEditingController(
+      text: item?.title ?? book?.title ?? '',
+    );
 
-    _authorController = TextEditingController(text: item?.author ?? '');
+    _authorController = TextEditingController(
+      text: item?.author ?? book?.authorText ?? '',
+    );
 
     _totalPagesController = TextEditingController(
       text: item?.totalPages.toString() ?? '',
@@ -99,11 +108,24 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
   }
 
   Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final firstDate = DateTime(1900);
+
+    var initialDate = _createdAt.toLocal();
+
+    if (initialDate.isAfter(now)) {
+      initialDate = now;
+    }
+
+    if (initialDate.isBefore(firstDate)) {
+      initialDate = firstDate;
+    }
+
     final selected = await showDatePicker(
       context: context,
-      initialDate: _createdAt.toLocal(),
-      firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: now,
     );
 
     if (selected == null || !mounted) return;
@@ -124,12 +146,16 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
   }
 
   Future<void> _confirmDiscard() async {
-    if (_isSaving) return;
+    if (_isSaving || _discardDialogOpen || _allowPop) {
+      return;
+    }
 
     if (!_isDirty) {
       _close();
       return;
     }
+
+    _discardDialogOpen = true;
 
     final discard = await showDialog<bool>(
       context: context,
@@ -155,12 +181,16 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
       },
     );
 
+    _discardDialogOpen = false;
+
     if (discard == true && mounted) {
       _close();
     }
   }
 
   void _close({bool saved = false}) {
+    if (_allowPop) return;
+
     setState(() {
       _allowPop = true;
       _isDirty = false;
@@ -174,7 +204,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_isSaving) return;
+    if (_isSaving || _allowPop) return;
 
     if (!_formKey.currentState!.validate()) {
       return;
@@ -188,10 +218,10 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
 
     final item = LibraryItem(
       id: widget.item?.id ?? '',
-      bookKey: widget.item?.bookKey ?? '',
+      bookKey: widget.item?.bookKey ?? widget.catalogueBook?.id ?? '',
       title: _titleController.text.trim(),
       author: _authorController.text.trim(),
-      coverUrl: widget.item?.coverUrl,
+      coverUrl: widget.item?.coverUrl ?? widget.catalogueBook?.coverUrl,
       status: _status,
       totalPages: int.parse(_totalPagesController.text.trim()),
       pagesRead: int.parse(_pagesReadController.text.trim()),
@@ -226,6 +256,8 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final busy = _isSaving || _allowPop;
+
     return PopScope<bool>(
       canPop: _allowPop || (!_isDirty && !_isSaving),
       onPopInvokedWithResult: (didPop, result) async {
@@ -243,9 +275,22 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                if (widget.catalogueBook != null) ...[
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'Book information was imported '
+                        'from the catalogue. Complete '
+                        'your reading details below.',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 TextFormField(
                   controller: _titleController,
-                  enabled: !_isSaving,
+                  enabled: !busy,
                   maxLength: 200,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
@@ -258,7 +303,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _authorController,
-                  enabled: !_isSaving,
+                  enabled: !busy,
                   maxLength: 120,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
@@ -289,7 +334,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                       child: Text('Finished'),
                     ),
                   ],
-                  onChanged: _isSaving
+                  onChanged: busy
                       ? null
                       : (value) {
                           if (value == null) return;
@@ -303,7 +348,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _totalPagesController,
-                  enabled: !_isSaving,
+                  enabled: !busy,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Total Pages',
@@ -314,7 +359,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _pagesReadController,
-                  enabled: !_isSaving,
+                  enabled: !busy,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Pages Read',
@@ -330,7 +375,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
 
                     return IconButton(
                       tooltip: 'Rate $value out of 5',
-                      onPressed: _isSaving
+                      onPressed: busy
                           ? null
                           : () {
                               setState(() {
@@ -349,7 +394,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                   }),
                 ),
                 TextButton(
-                  onPressed: _isSaving || _rating == null
+                  onPressed: busy || _rating == null
                       ? null
                       : () {
                           setState(() {
@@ -361,14 +406,14 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
-                  onPressed: _isSaving ? null : _pickDate,
+                  onPressed: busy ? null : _pickDate,
                   icon: const Icon(Icons.calendar_today),
                   label: Text('Date Added: $_dateLabel'),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _notesController,
-                  enabled: !_isSaving,
+                  enabled: !busy,
                   maxLines: 4,
                   maxLength: 1000,
                   decoration: const InputDecoration(
@@ -379,7 +424,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                 ),
                 const SizedBox(height: 24),
                 FilledButton.icon(
-                  onPressed: _isSaving ? null : _save,
+                  onPressed: busy ? null : _save,
                   icon: _isSaving
                       ? const SizedBox(
                           width: 18,
@@ -397,7 +442,7 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: _isSaving ? null : _confirmDiscard,
+                  onPressed: busy ? null : _confirmDiscard,
                   child: const Text('Cancel'),
                 ),
               ],
