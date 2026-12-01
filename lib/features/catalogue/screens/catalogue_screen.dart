@@ -9,7 +9,6 @@ import '../../../core/widgets/loading_view.dart';
 
 import '../../library/reader/epub_library_screen.dart';
 import '../../library/reader/pdf_library_screen.dart';
-import '../../library/screens/my_library_screen.dart';
 
 import '../models/book.dart';
 import '../state/catalogue_notifier.dart';
@@ -93,6 +92,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                 ? null
                 : (_) {
                     setState(() => _searchBy = option);
+
                     _search();
                   },
           ),
@@ -179,7 +179,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         const SizedBox(height: 12),
         if (state.isStale)
           const MaterialBanner(
-            content: Text('Offline — showing the last saved results'),
+            content: Text('Offline - showing the last saved results'),
             actions: [SizedBox.shrink()],
           ),
         const _BookCount(),
@@ -195,19 +195,6 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
       appBar: AppBar(
         title: const Text('LitBook'),
         actions: [
-          IconButton(
-            tooltip: 'My Library',
-            icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: () {
-              unawaited(
-                Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MyLibraryScreen(),
-                  ),
-                ),
-              );
-            },
-          ),
           IconButton(
             tooltip: 'EPUB Library',
             icon: const Icon(Icons.menu_book_outlined),
