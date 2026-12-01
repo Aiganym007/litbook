@@ -2,7 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:litbook/core/api/api_exception.dart';
 import 'package:litbook/features/catalogue/repositories/fake_catalogue_repository.dart';
-import 'package:litbook/main.dart';
+
+import '../../../helpers/catalogue_test_app.dart';
 
 void main() {
   testWidgets('Catalogue displays server error and retries', (tester) async {
@@ -10,7 +11,7 @@ void main() {
       failure: const ServerException(503),
     );
 
-    await tester.pumpWidget(LitBookApp(repository: repository));
+    await tester.pumpWidget(CatalogueTestApp(repository: repository));
 
     await tester.pumpAndSettle();
 
@@ -32,7 +33,7 @@ void main() {
       failure: const NoConnectionException(),
     );
 
-    await tester.pumpWidget(LitBookApp(repository: repository));
+    await tester.pumpWidget(CatalogueTestApp(repository: repository));
 
     await tester.pumpAndSettle();
 

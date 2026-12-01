@@ -5,7 +5,8 @@ import 'package:litbook/features/catalogue/models/book_details.dart';
 import 'package:litbook/features/catalogue/models/catalogue_result.dart';
 import 'package:litbook/features/catalogue/repositories/catalogue_repository.dart';
 import 'package:litbook/features/catalogue/repositories/fake_catalogue_repository.dart';
-import 'package:litbook/main.dart';
+
+import '../../../helpers/catalogue_test_app.dart';
 
 class CountingCatalogueRepository implements CatalogueRepository {
   final FakeCatalogueRepository _fake = FakeCatalogueRepository();
@@ -31,7 +32,7 @@ void main() {
   testWidgets('Rapid typing sends only one search request', (tester) async {
     final repository = CountingCatalogueRepository();
 
-    await tester.pumpWidget(LitBookApp(repository: repository));
+    await tester.pumpWidget(CatalogueTestApp(repository: repository));
     await tester.pumpAndSettle();
 
     repository.queries.clear();
@@ -60,7 +61,7 @@ void main() {
   testWidgets('Manual submission cancels pending debounce', (tester) async {
     final repository = CountingCatalogueRepository();
 
-    await tester.pumpWidget(LitBookApp(repository: repository));
+    await tester.pumpWidget(CatalogueTestApp(repository: repository));
     await tester.pumpAndSettle();
 
     repository.queries.clear();
@@ -81,7 +82,7 @@ void main() {
   testWidgets('Closing the screen cancels pending search', (tester) async {
     final repository = CountingCatalogueRepository();
 
-    await tester.pumpWidget(LitBookApp(repository: repository));
+    await tester.pumpWidget(CatalogueTestApp(repository: repository));
     await tester.pumpAndSettle();
 
     repository.queries.clear();
@@ -99,7 +100,7 @@ void main() {
   testWidgets('Changing filter cancels pending debounce', (tester) async {
     final repository = CountingCatalogueRepository();
 
-    await tester.pumpWidget(LitBookApp(repository: repository));
+    await tester.pumpWidget(CatalogueTestApp(repository: repository));
     await tester.pumpAndSettle();
 
     repository.queries.clear();

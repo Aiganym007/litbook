@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:litbook/main.dart';
+
+import 'helpers/catalogue_test_app.dart';
+
 import 'package:litbook/features/catalogue/repositories/fake_catalogue_repository.dart';
 import 'package:litbook/features/catalogue/widgets/book_card.dart';
 
 void main() {
-  testWidgets('LitBook displays the catalogue', (tester) async {
-    await tester.pumpWidget(LitBookApp(repository: FakeCatalogueRepository()));
+  testWidgets('Catalogue displays initial books', (tester) async {
+    await tester.pumpWidget(
+      CatalogueTestApp(repository: FakeCatalogueRepository()),
+    );
 
     await tester.pumpAndSettle();
 
