@@ -93,8 +93,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
   Widget _fontControls(LocalEpubBook book) {
     final state = context.read<EpubLibraryNotifier>();
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         TextButton(
           onPressed: book.fontSize <= 12
@@ -118,8 +119,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
   Widget _toolbar(LocalEpubBook book, List<ReaderChapter> chapters, int index) {
     final state = context.read<EpubLibraryNotifier>();
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    return Wrap(
+      alignment: WrapAlignment.spaceEvenly,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         IconButton(
           tooltip: 'Contents',
@@ -189,9 +191,12 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
                 onPressed: index == 0 ? null : () => _changeChapter(index - 1),
                 icon: const Icon(Icons.chevron_left),
               ),
-              Text(
-                'Chapter ${index + 1}/$total'
-                ' · ${(progress * 100).round()}%',
+              Expanded(
+                child: Text(
+                  'Chapter ${index + 1}/$total'
+                  ' · ${(progress * 100).round()}%',
+                  textAlign: TextAlign.center,
+                ),
               ),
               IconButton(
                 onPressed: index == total - 1

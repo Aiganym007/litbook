@@ -144,7 +144,7 @@ class _PdfLibraryContent extends StatelessWidget {
             if (state.error != null)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(state.error!),
+                child: Text(state.error ?? ''),
               ),
             Expanded(child: _content(context, state)),
           ],

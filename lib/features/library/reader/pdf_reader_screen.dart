@@ -177,9 +177,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     : () => _goToPage(_currentPage - 1),
                 icon: const Icon(Icons.chevron_left),
               ),
-              Text(
-                'Page $_currentPage / $_totalPages'
-                ' · ${(progress * 100).round()}%',
+              Expanded(
+                child: Text(
+                  'Page $_currentPage / $_totalPages'
+                  ' · ${(progress * 100).round()}%',
+                  textAlign: TextAlign.center,
+                ),
               ),
               IconButton(
                 onPressed: _currentPage >= _totalPages
@@ -226,7 +229,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             : Column(
                 children: [
                   Expanded(child: _document()),
-                  if (state.error != null) Text(state.error!),
+                  if (state.error != null) Text(state.error ?? ''),
                   _pageControls(),
                 ],
               ),
