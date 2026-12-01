@@ -1,3 +1,7 @@
+import 'dart:developer';
+
+import 'package:flutter/foundation.dart';
+
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_exception.dart';
 import '../models/book.dart';
@@ -54,24 +58,72 @@ class HttpCatalogueRepository implements CatalogueRepository {
     }
   }
 
+  BadResponseException _badResponse(String field) {
+    if (kDebugMode) {
+      log('Invalid response field: $field', name: 'catalogue.repository');
+    }
+
+    return BadResponseException('Invalid response field: $field');
+  }
+
+  void _validateBookFields(Map<String, dynamic> json, String path) {
+    if (json['key'] is! String) {
+      throw _badResponse('$path.key');
+    }
+
+    if (json['title'] is! String) {
+      throw _badResponse('$path.title');
+    }
+
+    final authors = json['author_name'];
+
+    if (authors != null &&
+        (authors is! List || authors.any((item) => item is! String))) {
+      throw _badResponse('$path.author_name');
+    }
+
+    for (final field in ['cover_i', 'first_publish_year']) {
+      final value = json[field];
+
+      if (value != null && value is! num) {
+        throw _badResponse('$path.$field');
+      }
+    }
+  }
+
   List<Book> _parseBooks(dynamic response) {
     try {
       final json = response as Map<String, dynamic>;
-      final docs = json['docs'] as List<dynamic>;
+      final rawDocs = json['docs'];
+
+      if (rawDocs is! List) {
+        throw _badResponse('Catalogue.docs');
+      }
+
+      final docs = rawDocs;
 
       return List<Book>.unmodifiable(
         docs.asMap().entries.map((entry) {
           try {
-            return Book.fromJson(entry.value as Map<String, dynamic>);
-          } on TypeError catch (error) {
-            throw BadResponseException('Catalogue docs[${entry.key}]: $error');
-          } on FormatException catch (error) {
-            throw BadResponseException('Catalogue docs[${entry.key}]: $error');
+            final path = 'Catalogue.docs[${entry.key}]';
+            final item = entry.value;
+
+            if (item is! Map<String, dynamic>) {
+              throw _badResponse(path);
+            }
+
+            _validateBookFields(item, path);
+
+            return Book.fromJson(item);
+          } on TypeError {
+            throw _badResponse('Catalogue.docs[${entry.key}]');
+          } on FormatException {
+            throw _badResponse('Catalogue.docs[${entry.key}]');
           }
         }),
       );
-    } on TypeError catch (error) {
-      throw BadResponseException('Catalogue docs: $error');
+    } on TypeError {
+      throw _badResponse('Catalogue.docs');
     }
   }
 
@@ -80,11 +132,35 @@ class HttpCatalogueRepository implements CatalogueRepository {
     final response = await _api.get('/works/$id.json');
 
     try {
-      return BookDetails.fromJson(response as Map<String, dynamic>);
-    } on TypeError catch (error) {
-      throw BadResponseException('Book details $id: $error');
-    } on FormatException catch (error) {
-      throw BadResponseException('Book details $id: $error');
+      final json = response as Map<String, dynamic>;
+
+      if (json['title'] is! String) {
+        throw _badResponse('BookDetails.title');
+      }
+
+      if (json['key'] is! String) {
+        throw _badResponse('BookDetails.key');
+      }
+
+      final description = json['description'];
+
+      if (description != null &&
+          description is! String &&
+          description is! Map<String, dynamic>) {
+        throw _badResponse('BookDetails.description');
+      }
+
+      if (description is Map<String, dynamic> &&
+          description['value'] != null &&
+          description['value'] is! String) {
+        throw _badResponse('BookDetails.description.value');
+      }
+
+      return BookDetails.fromJson(json);
+    } on TypeError {
+      throw _badResponse('BookDetails');
+    } on FormatException {
+      throw _badResponse('BookDetails');
     }
   }
 }

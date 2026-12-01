@@ -80,14 +80,16 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
   }
 
   Widget _description(BookDetails details) {
+    final description = details.description;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('About this book', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         Text(
-          details.description?.trim().isNotEmpty == true
-              ? details.description!
+          description != null && description.trim().isNotEmpty
+              ? description
               : 'No description available for this book.',
           style: const TextStyle(fontSize: 16, height: 1.6),
         ),
@@ -159,6 +161,7 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
                     ? error
                     : const BadResponseException(),
                 onRetry: _retry,
+                onBack: () => Navigator.of(context).pop(),
               );
             }
 

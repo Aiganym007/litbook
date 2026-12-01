@@ -102,4 +102,71 @@ void main() {
 
     await expectLater(repository.search(), throwsA(isA<ServerException>()));
   });
+
+  test('Malformed catalogue title identifies the field', () async {
+    final repository = createRepository(
+      MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'docs': [
+              {'key': '/works/OL123W', 'title': 123},
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+
+    await expectLater(
+      repository.search(),
+      throwsA(
+        isA<BadResponseException>().having(
+          (error) => error.message,
+          'message',
+          contains('Catalogue.docs[0].title'),
+        ),
+      ),
+    );
+  });
+
+  test('Malformed docs field returns BadResponseException', () async {
+    final repository = createRepository(
+      MockClient((request) async {
+        return http.Response(jsonEncode({'docs': 'invalid'}), 200);
+      }),
+    );
+
+    await expectLater(
+      repository.search(),
+      throwsA(
+        isA<BadResponseException>().having(
+          (error) => error.message,
+          'message',
+          contains('Catalogue.docs'),
+        ),
+      ),
+    );
+  });
+
+  test('Malformed details title identifies the field', () async {
+    final repository = createRepository(
+      MockClient((request) async {
+        return http.Response(
+          jsonEncode({'key': '/works/OL123W', 'title': false}),
+          200,
+        );
+      }),
+    );
+
+    await expectLater(
+      repository.getById('OL123W'),
+      throwsA(
+        isA<BadResponseException>().having(
+          (error) => error.message,
+          'message',
+          contains('BookDetails.title'),
+        ),
+      ),
+    );
+  });
 }
