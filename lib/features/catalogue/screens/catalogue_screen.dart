@@ -1,6 +1,3 @@
-import '../../library/reader/pdf_library_screen.dart';
-import '../../library/reader/epub_library_screen.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +6,11 @@ import 'package:provider/provider.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
+
+import '../../library/reader/epub_library_screen.dart';
+import '../../library/reader/pdf_library_screen.dart';
+import '../../library/screens/my_library_screen.dart';
+
 import '../models/book.dart';
 import '../state/catalogue_notifier.dart';
 import '../widgets/book_card.dart';
@@ -139,7 +141,9 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
   }
 
   Widget _content(CatalogueNotifier state) {
-    if (state.loading) return const LoadingView();
+    if (state.loading) {
+      return const LoadingView();
+    }
 
     final error = state.error;
 
@@ -192,6 +196,19 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         title: const Text('LitBook'),
         actions: [
           IconButton(
+            tooltip: 'My Library',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () {
+              unawaited(
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MyLibraryScreen(),
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
             tooltip: 'EPUB Library',
             icon: const Icon(Icons.menu_book_outlined),
             onPressed: () {
@@ -204,7 +221,6 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
               );
             },
           ),
-
           IconButton(
             tooltip: 'PDF Library',
             icon: const Icon(Icons.local_library_outlined),
@@ -247,7 +263,6 @@ class _BookCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Select rebuilds this widget only when the count changes.
     final count = context.select<CatalogueNotifier, int>(
       (state) => state.count,
     );
