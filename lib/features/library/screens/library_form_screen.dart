@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../catalogue/models/book.dart';
+import '../models/book_key.dart';
 import '../models/library_item.dart';
 import '../state/library_notifier.dart';
 
@@ -218,7 +219,9 @@ class _LibraryFormScreenState extends State<LibraryFormScreen> {
 
     final item = LibraryItem(
       id: widget.item?.id ?? '',
-      bookKey: widget.item?.bookKey ?? widget.catalogueBook?.id ?? '',
+      bookKey: normalizeBookKey(
+        widget.item?.bookKey ?? widget.catalogueBook?.id ?? '',
+      ),
       title: _titleController.text.trim(),
       author: _authorController.text.trim(),
       coverUrl: widget.item?.coverUrl ?? widget.catalogueBook?.coverUrl,

@@ -1,15 +1,11 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../models/book_key.dart';
 import '../models/library_item.dart';
 import '../repositories/library_repository.dart';
 
-enum LibraryStatus {
-  initial,
-  loading,
-  loaded,
-  error,
-}
+enum LibraryStatus { initial, loading, loaded, error }
 
 class LibraryNotifier extends ChangeNotifier {
   final LibraryRepository _repository;
@@ -24,6 +20,7 @@ class LibraryNotifier extends ChangeNotifier {
 
   String? _errorMessage;
   ApiException? _error;
+
   bool _isSaving = false;
   bool _disposed = false;
 
@@ -34,14 +31,14 @@ class LibraryNotifier extends ChangeNotifier {
   String get filter => _filter;
 
   String? get errorMessage => _errorMessage;
+
   ApiException? get error => _error;
-  bool get isLoading =>
-      _status == LibraryStatus.loading;
+
+  bool get isLoading => _status == LibraryStatus.loading;
 
   bool get isSaving => _isSaving;
 
-  List<LibraryItem> get items =>
-      List.unmodifiable(_items);
+  List<LibraryItem> get items => List.unmodifiable(_items);
 
   int get itemCount => _items.length;
 
@@ -50,18 +47,17 @@ class LibraryNotifier extends ChangeNotifier {
       return List.unmodifiable(_items);
     }
 
-    return List.unmodifiable(
-      _items.where(
-            (item) => item.status == _filter,
-      ),
-    );
+    return List.unmodifiable(_items.where((item) => item.status == _filter));
+  }
+
+  bool containsBook(String bookKey) {
+    return _items.any((item) => sameBookKey(item.bookKey, bookKey));
   }
 
   void setFilter(String value) {
     if (_disposed) return;
 
-    if (value != 'all' &&
-        !LibraryItem.statuses.contains(value)) {
+    if (value != 'all' && !LibraryItem.statuses.contains(value)) {
       return;
     }
 
@@ -73,18 +69,12 @@ class LibraryNotifier extends ChangeNotifier {
 
   String _message(ApiException error) {
     return switch (error) {
-      NoConnectionException() =>
-      'No internet connection. Please try again.',
-      UnauthorizedException() =>
-      'Your session is not authorized.',
-      NotFoundException() =>
-      'The requested library item was not found.',
-      ClientException() =>
-      'The request could not be completed.',
-      ServerException() =>
-      'Server error. Please try again later.',
-      BadResponseException() =>
-      'The server returned invalid library data.',
+      NoConnectionException() => 'No internet connection. Please try again.',
+      UnauthorizedException() => 'Your session is not authorized.',
+      NotFoundException() => 'The requested library item was not found.',
+      ClientException() => 'The request could not be completed.',
+      ServerException() => 'Server error. Please try again later.',
+      BadResponseException() => 'The server returned invalid library data.',
     };
   }
 
@@ -96,6 +86,7 @@ class LibraryNotifier extends ChangeNotifier {
     _status = LibraryStatus.loading;
     _errorMessage = null;
     _error = null;
+
     _notify();
 
     try {
@@ -121,9 +112,7 @@ class LibraryNotifier extends ChangeNotifier {
       }
 
       _status = LibraryStatus.error;
-      _error = const BadResponseException(
-        'Unable to load your library.',
-      );
+      _error = const BadResponseException('Unable to load your library.');
       _errorMessage = 'Unable to load your library.';
     } finally {
       if (requestId == _requestId) {
@@ -134,26 +123,22 @@ class LibraryNotifier extends ChangeNotifier {
 
   Future<void> refresh() => load();
 
-  Future<LibraryItem?> addItem(
-      LibraryItem item,
-      ) async {
+  Future<LibraryItem?> addItem(LibraryItem item) async {
     if (_disposed || _isSaving || isLoading) {
       return null;
     }
 
-    if (item.bookKey.isNotEmpty &&
-        _items.any(
-              (existing) =>
-          existing.bookKey == item.bookKey,
-        )) {
-      _errorMessage =
-      'This book is already in your library.';
+    if (containsBook(item.bookKey)) {
+      _errorMessage = 'This book is already in your library.';
+
       _notify();
+
       return null;
     }
 
     _isSaving = true;
     _errorMessage = null;
+
     _notify();
 
     try {
@@ -167,9 +152,11 @@ class LibraryNotifier extends ChangeNotifier {
       return saved;
     } on ApiException catch (error) {
       _errorMessage = _message(error);
+
       return null;
     } catch (_) {
       _errorMessage = 'Unable to add the book.';
+
       return null;
     } finally {
       _isSaving = false;
@@ -177,27 +164,27 @@ class LibraryNotifier extends ChangeNotifier {
     }
   }
 
-  Future<LibraryItem?> updateItem(
-      LibraryItem item,
-      ) async {
+  Future<LibraryItem?> updateItem(LibraryItem item) async {
     if (_disposed || _isSaving || isLoading) {
       return null;
     }
 
-    if (item.bookKey.isNotEmpty &&
-        _items.any(
-              (existing) =>
-          existing.id != item.id &&
-              existing.bookKey == item.bookKey,
-        )) {
-      _errorMessage =
-      'This book is already in your library.';
+    final duplicate = _items.any(
+      (existing) =>
+          existing.id != item.id && sameBookKey(existing.bookKey, item.bookKey),
+    );
+
+    if (duplicate) {
+      _errorMessage = 'This book is already in your library.';
+
       _notify();
+
       return null;
     }
 
     _isSaving = true;
     _errorMessage = null;
+
     _notify();
 
     try {
@@ -207,10 +194,7 @@ class LibraryNotifier extends ChangeNotifier {
 
       _items = [
         for (final existing in _items)
-          if (existing.id == item.id)
-            saved
-          else
-            existing,
+          if (existing.id == item.id) saved else existing,
       ];
 
       _status = LibraryStatus.loaded;
@@ -218,9 +202,11 @@ class LibraryNotifier extends ChangeNotifier {
       return saved;
     } on ApiException catch (error) {
       _errorMessage = _message(error);
+
       return null;
     } catch (_) {
       _errorMessage = 'Unable to update the book.';
+
       return null;
     } finally {
       _isSaving = false;
@@ -235,6 +221,7 @@ class LibraryNotifier extends ChangeNotifier {
 
     _isSaving = true;
     _errorMessage = null;
+
     _notify();
 
     try {
@@ -242,18 +229,18 @@ class LibraryNotifier extends ChangeNotifier {
 
       if (_disposed) return false;
 
-      _items = _items
-          .where((item) => item.id != id)
-          .toList();
+      _items = _items.where((item) => item.id != id).toList();
 
       _status = LibraryStatus.loaded;
 
       return true;
     } on ApiException catch (error) {
       _errorMessage = _message(error);
+
       return false;
     } catch (_) {
       _errorMessage = 'Unable to delete the book.';
+
       return false;
     } finally {
       _isSaving = false;
@@ -278,6 +265,7 @@ class LibraryNotifier extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _requestId++;
+
     super.dispose();
   }
 }

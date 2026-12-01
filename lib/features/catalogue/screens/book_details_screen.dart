@@ -67,9 +67,7 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       return;
     }
 
-    final alreadyAdded = library.items.any(
-      (item) => item.bookKey == widget.book.id,
-    );
+    final alreadyAdded = library.containsBook(widget.book.id);
 
     if (alreadyAdded) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -141,9 +139,7 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       return const SizedBox.shrink();
     }
 
-    final alreadyAdded = library.items.any(
-      (item) => item.bookKey == widget.book.id,
-    );
+    final alreadyAdded = library.containsBook(widget.book.id);
 
     final busy = library.isLoading || library.isSaving;
 
