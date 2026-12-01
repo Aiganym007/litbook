@@ -19,7 +19,7 @@ class FakeLibraryRepository implements LibraryRepository {
     return [
       LibraryItem(
         id: '1',
-        bookKey: '/works/OL66554W',
+        bookKey: '/works/sample-1',
         title: 'Pride and Prejudice',
         author: 'Jane Austen',
         status: 'reading',
