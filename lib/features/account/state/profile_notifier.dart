@@ -4,11 +4,10 @@ import 'package:image_picker/image_picker.dart';
 import '../services/profile_photo_service.dart';
 
 class ProfileNotifier extends ChangeNotifier {
-  final ProfilePhotoService _service;
+  final ProfilePhotoService service;
   final String userId;
 
-  ProfileNotifier({required this.userId, required ProfilePhotoService service})
-    : _service = service;
+  ProfileNotifier({required this.userId, required this.service});
 
   String? _photoPath;
   String? _errorMessage;
@@ -32,7 +31,7 @@ class ProfileNotifier extends ChangeNotifier {
     _notify();
 
     try {
-      _photoPath = await _service.loadPhoto(userId);
+      _photoPath = await service.loadPhoto(userId);
     } catch (_) {
       _errorMessage = 'Unable to load the profile photo.';
     } finally {
@@ -51,7 +50,7 @@ class ProfileNotifier extends ChangeNotifier {
     _notify();
 
     try {
-      final result = await _service.pickPhoto(userId: userId, source: source);
+      final result = await service.pickPhoto(userId: userId, source: source);
 
       if (result.status == ProfilePhotoStatus.success) {
         _photoPath = result.path;
@@ -78,7 +77,7 @@ class ProfileNotifier extends ChangeNotifier {
     _notify();
 
     try {
-      await _service.removePhoto(userId);
+      await service.removePhoto(userId);
 
       _photoPath = null;
 
@@ -94,7 +93,7 @@ class ProfileNotifier extends ChangeNotifier {
   }
 
   Future<bool> openSettings() {
-    return _service.openDeviceSettings();
+    return service.openDeviceSettings();
   }
 
   void clearError() {
