@@ -3,8 +3,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsNotifier extends ChangeNotifier {
   static const String _themeKey = 'app_theme_mode';
+  static const String _filterKey = 'default_search_filter';
+
+  static const List<String> searchFilters = ['all', 'title', 'author'];
 
   ThemeMode _themeMode = ThemeMode.system;
+  String _defaultSearchFilter = 'all';
 
   bool _isLoading = false;
   bool _disposed = false;
@@ -12,18 +16,21 @@ class SettingsNotifier extends ChangeNotifier {
   String? _errorMessage;
 
   ThemeMode get themeMode => _themeMode;
-
+  String get defaultSearchFilter => _defaultSearchFilter;
   bool get isLoading => _isLoading;
-
   String? get errorMessage => _errorMessage;
 
-  String get themeLabel {
-    return switch (_themeMode) {
-      ThemeMode.light => 'Light',
-      ThemeMode.dark => 'Dark',
-      ThemeMode.system => 'System',
-    };
-  }
+  String get themeLabel => switch (_themeMode) {
+    ThemeMode.light => 'Light',
+    ThemeMode.dark => 'Dark',
+    ThemeMode.system => 'System',
+  };
+
+  String get filterLabel => switch (_defaultSearchFilter) {
+    'title' => 'Title',
+    'author' => 'Author',
+    _ => 'All',
+  };
 
   Future<void> loadSettings() async {
     if (_isLoading || _disposed) return;
@@ -35,13 +42,18 @@ class SettingsNotifier extends ChangeNotifier {
     try {
       final preferences = await SharedPreferences.getInstance();
 
-      final savedTheme = preferences.getString(_themeKey);
-
-      _themeMode = switch (savedTheme) {
+      _themeMode = switch (preferences.getString(_themeKey)) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       };
+
+      final savedFilter = preferences.getString(_filterKey);
+
+      _defaultSearchFilter =
+          savedFilter != null && searchFilters.contains(savedFilter)
+          ? savedFilter
+          : 'all';
     } catch (_) {
       _errorMessage = 'Unable to load settings.';
     } finally {
@@ -50,10 +62,12 @@ class SettingsNotifier extends ChangeNotifier {
     }
   }
 
-  Future<bool> setThemeMode(ThemeMode mode) async {
+  Future<bool> _savePreference(
+    String key,
+    String value,
+    VoidCallback apply,
+  ) async {
     if (_isLoading || _disposed) return false;
-
-    if (_themeMode == mode) return true;
 
     _isLoading = true;
     _errorMessage = null;
@@ -61,24 +75,49 @@ class SettingsNotifier extends ChangeNotifier {
 
     try {
       final preferences = await SharedPreferences.getInstance();
-
-      final saved = await preferences.setString(_themeKey, mode.name);
+      final saved = await preferences.setString(key, value);
 
       if (!saved) {
-        _errorMessage = 'Unable to save theme.';
+        _errorMessage = 'Unable to save settings.';
         return false;
       }
 
-      _themeMode = mode;
+      if (_disposed) return false;
 
+      apply();
       return true;
     } catch (_) {
-      _errorMessage = 'Unable to update theme.';
+      _errorMessage = 'Unable to update settings.';
       return false;
     } finally {
       _isLoading = false;
       _notify();
     }
+  }
+
+  Future<bool> setThemeMode(ThemeMode mode) async {
+    if (_isLoading || _disposed) return false;
+    if (_themeMode == mode) return true;
+
+    return _savePreference(_themeKey, mode.name, () => _themeMode = mode);
+  }
+
+  Future<bool> setDefaultSearchFilter(String filter) async {
+    if (_isLoading || _disposed) return false;
+
+    if (!searchFilters.contains(filter)) {
+      _errorMessage = 'Invalid search filter.';
+      _notify();
+      return false;
+    }
+
+    if (_defaultSearchFilter == filter) return true;
+
+    return _savePreference(
+      _filterKey,
+      filter,
+      () => _defaultSearchFilter = filter,
+    );
   }
 
   void clearError() {

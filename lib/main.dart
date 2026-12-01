@@ -25,8 +25,11 @@ import 'features/library/state/library_notifier.dart';
 
 import 'features/settings/state/settings_notifier.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final settingsNotifier = SettingsNotifier();
+  await settingsNotifier.loadSettings();
 
   final secureStore = SecureStore();
 
@@ -46,6 +49,7 @@ void main() {
   runApp(
     LitBookApp(
       repository: repository,
+      settingsNotifier: settingsNotifier,
       authRepository: authRepository,
       authNotifier: authNotifier,
       libraryRepositoryFactory: () {
@@ -68,6 +72,7 @@ void main() {
 
 class LitBookApp extends StatelessWidget {
   final CatalogueRepository repository;
+  final SettingsNotifier? settingsNotifier;
   final AuthRepository? authRepository;
   final AuthNotifier? authNotifier;
   final LibraryRepository Function()? libraryRepositoryFactory;
@@ -75,6 +80,7 @@ class LitBookApp extends StatelessWidget {
   const LitBookApp({
     super.key,
     required this.repository,
+    this.settingsNotifier,
     this.authRepository,
     this.authNotifier,
     this.libraryRepositoryFactory,
@@ -88,7 +94,11 @@ class LitBookApp extends StatelessWidget {
           create: (_) {
             final notifier = CatalogueNotifier(repository);
 
-            unawaited(notifier.load());
+            unawaited(
+              notifier.load(
+                searchBy: settingsNotifier?.defaultSearchFilter ?? 'all',
+              ),
+            );
 
             return notifier;
           },
@@ -108,9 +118,11 @@ class LitBookApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<SettingsNotifier>(
           create: (_) {
-            final notifier = SettingsNotifier();
+            final notifier = settingsNotifier ?? SettingsNotifier();
 
-            unawaited(notifier.loadSettings());
+            if (settingsNotifier == null) {
+              unawaited(notifier.loadSettings());
+            }
 
             return notifier;
           },

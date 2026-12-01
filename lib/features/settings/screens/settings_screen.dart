@@ -85,6 +85,54 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _selectDefaultFilter(BuildContext context) async {
+    final settings = context.read<SettingsNotifier>();
+
+    if (settings.isLoading) return;
+
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return SimpleDialog(
+          title: const Text('Default Search Filter'),
+          children: [
+            for (final filter in SettingsNotifier.searchFilters)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, filter),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        filter[0].toUpperCase() + filter.substring(1),
+                      ),
+                    ),
+                    if (settings.defaultSearchFilter == filter)
+                      const Icon(Icons.check_circle_outline),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+
+    if (selected == null || !context.mounted) return;
+
+    final saved = await settings.setDefaultSearchFilter(selected);
+
+    if (!context.mounted) return;
+
+    if (!saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            settings.errorMessage ?? 'Unable to save search filter.',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _logout(BuildContext context) async {
     final auth = context.read<AuthNotifier>();
 
@@ -198,6 +246,25 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 20),
             Padding(
               padding: const EdgeInsets.all(8),
+              child: Text(
+                'Catalogue Preferences',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.filter_list),
+                title: const Text('Default Search Filter'),
+                subtitle: Text(settings.filterLabel),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: settings.isLoading
+                    ? null
+                    : () => unawaited(_selectDefaultFilter(context)),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.all(8),
               child: Text('Information', style: theme.textTheme.titleMedium),
             ),
             Card(
@@ -241,7 +308,7 @@ class SettingsScreen extends StatelessWidget {
                     Icons.error_outline,
                     color: theme.colorScheme.error,
                   ),
-                  title: Text(settings.errorMessage!),
+                  title: Text(settings.errorMessage ?? ''),
                   trailing: IconButton(
                     tooltip: 'Dismiss',
                     onPressed: settings.clearError,

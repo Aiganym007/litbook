@@ -7,9 +7,12 @@ import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 
+import '../../library/models/catalogue_library_entry.dart';
+import '../../library/state/library_notifier.dart';
 import '../../library/reader/epub_library_screen.dart';
 import '../../library/reader/pdf_library_screen.dart';
 
+import '../../settings/state/settings_notifier.dart';
 import '../models/book.dart';
 import '../state/catalogue_notifier.dart';
 import '../widgets/book_card.dart';
@@ -25,10 +28,17 @@ class CatalogueScreen extends StatefulWidget {
 class _CatalogueScreenState extends State<CatalogueScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  String _searchBy = 'all';
+  late String _searchBy;
   Timer? _searchDebounce;
 
   static const _debounceDuration = Duration(milliseconds: 500);
+
+  @override
+  void initState() {
+    super.initState();
+
+    _searchBy = context.read<SettingsNotifier?>()?.defaultSearchFilter ?? 'all';
+  }
 
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
@@ -119,6 +129,13 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
   }
 
   Widget _bookList(CatalogueNotifier state) {
+    final library = context.watch<LibraryNotifier?>();
+
+    final entries = CatalogueLibraryEntry.join(
+      state.books,
+      library?.status == LibraryStatus.loaded ? library?.items ?? [] : [],
+    );
+
     return RefreshIndicator(
       onRefresh: state.refresh,
       child: LayoutBuilder(
@@ -130,12 +147,14 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                 maxCrossAxisExtent: 220,
                 childAspectRatio: 0.62,
               ),
-              itemCount: state.books.length,
+              itemCount: entries.length,
               itemBuilder: (context, index) {
-                final book = state.books[index];
+                final entry = entries[index];
+                final book = entry.book;
 
                 return BookCard(
                   book: book,
+                  libraryEntry: entry,
                   gridMode: true,
                   onTap: () => _openBook(book),
                 );
@@ -145,12 +164,17 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
 
           return ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: state.books.length,
+            itemCount: entries.length,
             separatorBuilder: (_, _) => const Divider(),
             itemBuilder: (context, index) {
-              final book = state.books[index];
+              final entry = entries[index];
+              final book = entry.book;
 
-              return BookCard(book: book, onTap: () => _openBook(book));
+              return BookCard(
+                book: book,
+                libraryEntry: entry,
+                onTap: () => _openBook(book),
+              );
             },
           );
         },
