@@ -25,9 +25,28 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   String _searchBy = 'all';
+  Timer? _searchDebounce;
 
-  void _search() {
-    FocusScope.of(context).unfocus();
+  static const _debounceDuration = Duration(milliseconds: 500);
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+
+    _searchDebounce = Timer(_debounceDuration, () {
+      if (!mounted) return;
+
+      _searchDebounce = null;
+      _search(unfocus: false);
+    });
+  }
+
+  void _search({bool unfocus = true}) {
+    _searchDebounce?.cancel();
+    _searchDebounce = null;
+
+    if (unfocus) {
+      FocusScope.of(context).unfocus();
+    }
 
     unawaited(
       context.read<CatalogueNotifier>().load(
@@ -59,14 +78,13 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
     return TextField(
       controller: _searchController,
       textInputAction: TextInputAction.search,
-      onSubmitted: (_) {
-        if (!loading) _search();
-      },
+      onChanged: _onSearchChanged,
+      onSubmitted: (_) => _search(),
       decoration: InputDecoration(
         hintText: 'Search books...',
         prefixIcon: const Icon(Icons.search),
         suffixIcon: IconButton(
-          onPressed: loading ? null : _search,
+          onPressed: loading ? null : () => _search(),
           icon: loading
               ? const SizedBox(
                   width: 18,
@@ -237,6 +255,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
