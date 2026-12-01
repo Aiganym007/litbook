@@ -80,7 +80,6 @@ class MyLibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryNotifier>();
-    final theme = Theme.of(context);
 
     final busy = library.isLoading || library.isSaving;
 
@@ -113,45 +112,64 @@ class MyLibraryScreen extends StatelessWidget {
               label: const Text('Add Book'),
             )
           : null,
-      body: SafeArea(
-        child: Column(
+      body: SafeArea(child: _libraryBody(context, library)),
+    );
+  }
+
+  Widget _libraryHeader(BuildContext context, LibraryNotifier library) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Your reading collection',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const _LibraryCounter(),
+            ],
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              _filterChip(context, 'All', 'all', library.filter),
+              _filterChip(context, 'Want to Read', 'planned', library.filter),
+              _filterChip(context, 'Reading', 'reading', library.filter),
+              _filterChip(context, 'Finished', 'completed', library.filter),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _libraryBody(BuildContext context, LibraryNotifier library) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Your reading collection',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  const _LibraryCounter(),
-                ],
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * 0.35,
+              ),
+              child: SingleChildScrollView(
+                child: _libraryHeader(context, library),
               ),
             ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  _filterChip(context, 'All', 'all', library.filter),
-                  _filterChip(
-                    context,
-                    'Want to Read',
-                    'planned',
-                    library.filter,
-                  ),
-                  _filterChip(context, 'Reading', 'reading', library.filter),
-                  _filterChip(context, 'Finished', 'completed', library.filter),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
             Expanded(child: _buildContent(context, library)),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -209,29 +227,55 @@ class MyLibraryScreen extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: library.refresh,
-      child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        itemCount: items.length,
-        itemBuilder: (context, index) {
-          final item = items[index];
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 600 ? 2 : 1;
+          final rowCount = (items.length / columns).ceil();
 
-          return LibraryItemCard(
-            key: ValueKey(item.id),
-            item: item,
-            onEdit: library.isSaving
-                ? null
-                : () {
-                    unawaited(_openForm(context, item: item));
-                  },
-            onDelete: library.isSaving
-                ? null
-                : () {
-                    unawaited(_confirmDelete(context, item));
-                  },
+          return ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            itemCount: rowCount,
+            itemBuilder: (context, rowIndex) {
+              return Row(
+                key: ValueKey('library-row-$rowIndex'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var column = 0; column < columns; column++) ...[
+                    if (column > 0) const SizedBox(width: 12),
+                    Expanded(
+                      child: rowIndex * columns + column < items.length
+                          ? _itemCard(
+                              context,
+                              library,
+                              items[rowIndex * columns + column],
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              );
+            },
           );
         },
       ),
+    );
+  }
+
+  Widget _itemCard(
+    BuildContext context,
+    LibraryNotifier library,
+    LibraryItem item,
+  ) {
+    return LibraryItemCard(
+      key: ValueKey(item.id),
+      item: item,
+      onEdit: library.isSaving
+          ? null
+          : () => unawaited(_openForm(context, item: item)),
+      onDelete: library.isSaving
+          ? null
+          : () => unawaited(_confirmDelete(context, item)),
     );
   }
 }
