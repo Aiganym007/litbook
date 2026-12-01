@@ -34,6 +34,17 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<User> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    throw const FormatException(
+      'Registration is unavailable in the legacy demo repository.',
+    );
+  }
+
+  @override
   Future<User?> restoreSession() async {
     final token = await _secureStore.readToken();
 

@@ -76,6 +76,66 @@ class AuthNotifier extends ChangeNotifier {
     }
   }
 
+  Future<bool> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    if (isLoading || isAuthenticated || _disposed) {
+      return false;
+    }
+
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    _notify();
+
+    try {
+      final user = await _repository.register(
+        name: name,
+        email: email,
+        password: password,
+      );
+
+      if (_disposed) return false;
+
+      _user = user;
+      _status = AuthStatus.authenticated;
+
+      return true;
+    } on FormatException catch (error) {
+      _user = null;
+      _status = AuthStatus.error;
+      _errorMessage = error.message;
+
+      return false;
+    } on ApiException catch (error) {
+      _user = null;
+      _status = AuthStatus.error;
+
+      _errorMessage = switch (error) {
+        NoConnectionException() => 'No internet connection. Please try again.',
+        UnauthorizedException() => 'Registration was not authorized.',
+        NotFoundException() => 'Registration service is unavailable.',
+        ClientException(:final statusCode) =>
+          'Registration failed ($statusCode).',
+        ServerException(:final statusCode) =>
+          'Server error ($statusCode). Please try again.',
+        BadResponseException() =>
+          'The registration service returned invalid data.',
+      };
+
+      return false;
+    } catch (_) {
+      _user = null;
+      _status = AuthStatus.error;
+      _errorMessage = 'Unable to create your account. Please try again.';
+
+      return false;
+    } finally {
+      _notify();
+    }
+  }
+
   Future<void> logout() async {
     if (isLoading || _disposed) return;
 

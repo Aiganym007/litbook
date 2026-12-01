@@ -5,7 +5,9 @@ import '../models/demo_credentials.dart';
 import '../state/auth_notifier.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final VoidCallback? onSignUp;
+
+  const LoginScreen({super.key, this.onSignUp});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -207,6 +209,14 @@ class _LoginScreenState extends State<LoginScreen> {
           icon: const Icon(Icons.person_outline),
           label: const Text('Use Demo Account'),
         ),
+        if (widget.onSignUp != null) ...[
+          const SizedBox(height: 16),
+          const Text("Don't have an account?", textAlign: TextAlign.center),
+          TextButton(
+            onPressed: auth.isLoading ? null : widget.onSignUp,
+            child: const Text('Sign Up'),
+          ),
+        ],
         const SizedBox(height: 24),
         Text(
           'Demo authentication for educational purposes.',

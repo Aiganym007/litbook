@@ -19,4 +19,16 @@ class SecureStore {
   Future<void> deleteToken() {
     return _storage.delete(key: _tokenKey);
   }
+
+  Future<void> writeValue(String key, String value) {
+    return _storage.write(key: key, value: value);
+  }
+
+  Future<String?> readValue(String key) {
+    return _storage.read(key: key);
+  }
+
+  Future<void> deleteValue(String key) {
+    return _storage.delete(key: key);
+  }
 }

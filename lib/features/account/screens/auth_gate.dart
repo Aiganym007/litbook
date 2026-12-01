@@ -6,9 +6,33 @@ import '../../../core/widgets/loading_view.dart';
 
 import '../state/auth_notifier.dart';
 import 'login_screen.dart';
+import 'sign_up_screen.dart';
 
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool _showSignUp = false;
+
+  void _openSignUp() {
+    context.read<AuthNotifier>().clearError();
+
+    setState(() {
+      _showSignUp = true;
+    });
+  }
+
+  void _openSignIn() {
+    context.read<AuthNotifier>().clearError();
+
+    setState(() {
+      _showSignUp = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +46,14 @@ class AuthGate extends StatelessWidget {
       return const MainShell();
     }
 
-    return const LoginScreen();
+    if (_showSignUp) {
+      return SignUpScreen(
+        onSignIn: _openSignIn,
+      );
+    }
+
+    return LoginScreen(
+      onSignUp: _openSignUp,
+    );
   }
 }

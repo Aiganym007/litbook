@@ -9,6 +9,9 @@ import 'core/storage/secure_store.dart';
 import 'core/theme/app_theme.dart';
 
 import 'features/account/repositories/auth_repository.dart';
+import 'features/account/repositories/local_auth_repository.dart';
+import 'features/account/repositories/fake_account_profile_repository.dart';
+import 'features/account/repositories/http_account_profile_repository.dart';
 import 'features/account/repositories/fake_auth_repository.dart';
 import 'features/account/screens/auth_gate.dart';
 import 'features/account/state/auth_notifier.dart';
@@ -43,7 +46,21 @@ Future<void> main() async {
           ),
         );
 
-  final AuthRepository authRepository = FakeAuthRepository(secureStore);
+  final AuthRepository authRepository = LocalAuthRepository(
+    secureStore,
+    Env.useFakes
+        ? FakeAccountProfileRepository()
+        : HttpAccountProfileRepository(
+            ApiClient.network(
+              host: Env.host,
+              secureStore: secureStore,
+              authenticated: false,
+            ),
+          ),
+    namespace: Env.useFakes ? 'fake' : 'real',
+  );
+
+  final fakeLibraries = <String, LibraryRepository>{};
   final authNotifier = AuthNotifier(authRepository);
 
   runApp(
@@ -52,9 +69,14 @@ Future<void> main() async {
       settingsNotifier: settingsNotifier,
       authRepository: authRepository,
       authNotifier: authNotifier,
-      libraryRepositoryFactory: () {
+      libraryRepositoryFactory: (userId) {
         if (Env.useFakes) {
-          return FakeLibraryRepository();
+          return fakeLibraries.putIfAbsent(
+            userId,
+            () => FakeLibraryRepository(
+              initialItems: userId == 'demo-reader' ? null : [],
+            ),
+          );
         }
 
         return HttpLibraryRepository(
@@ -64,6 +86,7 @@ Future<void> main() async {
             authenticated: true,
             onUnauthorized: authNotifier.expireSession,
           ),
+          userId: userId,
         );
       },
     ),
@@ -75,7 +98,7 @@ class LitBookApp extends StatelessWidget {
   final SettingsNotifier? settingsNotifier;
   final AuthRepository? authRepository;
   final AuthNotifier? authNotifier;
-  final LibraryRepository Function()? libraryRepositoryFactory;
+  final LibraryRepository Function(String userId)? libraryRepositoryFactory;
 
   const LitBookApp({
     super.key,
@@ -130,14 +153,17 @@ class LitBookApp extends StatelessWidget {
       ],
       child: _SessionApplication(
         libraryRepositoryFactory:
-            libraryRepositoryFactory ?? () => FakeLibraryRepository(),
+            libraryRepositoryFactory ??
+                (userId) => FakeLibraryRepository(
+                  initialItems: userId == 'demo-reader' ? null : [],
+                ),
       ),
     );
   }
 }
 
 class _SessionApplication extends StatelessWidget {
-  final LibraryRepository Function() libraryRepositoryFactory;
+  final LibraryRepository Function(String userId) libraryRepositoryFactory;
 
   const _SessionApplication({required this.libraryRepositoryFactory});
 
@@ -154,7 +180,7 @@ class _SessionApplication extends StatelessWidget {
     return ChangeNotifierProvider<LibraryNotifier>(
       key: ValueKey('session-$userId'),
       create: (_) {
-        final notifier = LibraryNotifier(libraryRepositoryFactory());
+        final notifier = LibraryNotifier(libraryRepositoryFactory(userId));
 
         unawaited(notifier.load());
 
