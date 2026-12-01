@@ -1,0 +1,121 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../core/api/api_exception.dart';
+import '../models/user.dart';
+import '../repositories/auth_repository.dart';
+
+enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
+
+class AuthNotifier extends ChangeNotifier {
+  final AuthRepository _repository;
+
+  AuthNotifier(this._repository);
+
+  AuthStatus _status = AuthStatus.initial;
+  User? _user;
+  String? _errorMessage;
+  bool _disposed = false;
+
+  AuthStatus get status => _status;
+
+  User? get user => _user;
+
+  String? get errorMessage => _errorMessage;
+
+  bool get isLoading => _status == AuthStatus.loading;
+
+  bool get isAuthenticated => _user != null;
+
+  Future<void> restoreSession() async {
+    if (isLoading || _disposed) return;
+
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    _notify();
+
+    try {
+      _user = await _repository.restoreSession();
+
+      _status = _user == null
+          ? AuthStatus.unauthenticated
+          : AuthStatus.authenticated;
+    } catch (_) {
+      _user = null;
+      _status = AuthStatus.error;
+      _errorMessage = 'Unable to restore the session.';
+    } finally {
+      _notify();
+    }
+  }
+
+  Future<void> login({required String email, required String password}) async {
+    if (isLoading || isAuthenticated || _disposed) return;
+
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    _notify();
+
+    try {
+      _user = await _repository.login(email: email, password: password);
+
+      _status = AuthStatus.authenticated;
+    } on UnauthorizedException {
+      _user = null;
+      _status = AuthStatus.error;
+      _errorMessage = 'Invalid email or password.';
+    } on ApiException catch (error) {
+      _user = null;
+      _status = AuthStatus.error;
+      _errorMessage = error.message;
+    } catch (_) {
+      _user = null;
+      _status = AuthStatus.error;
+      _errorMessage = 'Unable to sign in. Please try again.';
+    } finally {
+      _notify();
+    }
+  }
+
+  Future<void> logout() async {
+    if (isLoading || _disposed) return;
+
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    _notify();
+
+    try {
+      await _repository.logout();
+
+      _user = null;
+      _status = AuthStatus.unauthenticated;
+    } catch (_) {
+      _status = AuthStatus.error;
+      _errorMessage = 'Unable to sign out. Please try again.';
+    } finally {
+      _notify();
+    }
+  }
+
+  void clearError() {
+    if (_disposed || _status != AuthStatus.error) return;
+
+    _errorMessage = null;
+    _status = _user == null
+        ? AuthStatus.unauthenticated
+        : AuthStatus.authenticated;
+
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

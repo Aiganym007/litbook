@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
+
+import '../../library/screens/library_form_screen.dart';
+import '../../library/state/library_notifier.dart';
+
 import '../models/book.dart';
 import '../models/book_details.dart';
 import '../widgets/book_cover.dart';
@@ -28,6 +33,7 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
   @override
   void initState() {
     super.initState();
+
     _details = widget.loadDetails(widget.book.id);
   }
 
@@ -35,6 +41,53 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
     setState(() {
       _details = widget.loadDetails(widget.book.id);
     });
+  }
+
+  Future<void> _addToLibrary() async {
+    final library = context.read<LibraryNotifier?>();
+
+    if (library == null) return;
+
+    if (library.status == LibraryStatus.initial ||
+        library.status == LibraryStatus.error) {
+      await library.load();
+    }
+
+    if (!mounted) return;
+
+    if (library.status != LibraryStatus.loaded || library.isSaving) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            library.errorMessage ?? 'Your library is not ready. Try again.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    final alreadyAdded = library.containsBook(widget.book.id);
+
+    if (alreadyAdded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This book is already in your library.')),
+      );
+
+      return;
+    }
+
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => LibraryFormScreen(catalogueBook: widget.book),
+      ),
+    );
+
+    if (!mounted || saved != true) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Book added to your library.')),
+    );
   }
 
   Future<void> _openExternalLink() async {
@@ -76,6 +129,32 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
           Text('First published in ${book.firstPublishYear}'),
         ],
       ],
+    );
+  }
+
+  Widget _libraryAction() {
+    final library = context.watch<LibraryNotifier?>();
+
+    if (library == null) {
+      return const SizedBox.shrink();
+    }
+
+    final alreadyAdded = library.containsBook(widget.book.id);
+
+    final busy = library.isLoading || library.isSaving;
+
+    return FilledButton.icon(
+      onPressed: alreadyAdded || busy ? null : _addToLibrary,
+      icon: Icon(
+        alreadyAdded ? Icons.check_circle_outline : Icons.bookmark_add_outlined,
+      ),
+      label: Text(
+        alreadyAdded
+            ? 'Already in My Library'
+            : busy
+            ? 'Please wait...'
+            : 'Add to My Library',
+      ),
     );
   }
 
@@ -124,6 +203,8 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       padding: const EdgeInsets.all(24),
       children: [
         _bookHeader(),
+        const SizedBox(height: 24),
+        _libraryAction(),
         const SizedBox(height: 28),
         const Divider(),
         const SizedBox(height: 20),
