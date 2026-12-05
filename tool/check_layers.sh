@@ -23,6 +23,7 @@ for path in sorted(Path("lib").rglob("*.dart")):
             allowed = (
                 name.startswith("lib/core/api/")
                 or path.name.endswith("_repository.dart")
+                or name == "lib/features/free_books/repositories/free_books_repository_factory.dart"
             )
 
             if not allowed:

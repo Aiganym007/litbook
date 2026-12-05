@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:developer';
@@ -50,15 +51,23 @@ class EpubStorage {
         destination.openWrite(),
       );
 
-      final bytes = await destination.readAsBytes();
-      final book = await _readEpub(bytes);
-      final chapters = _readOrderedChapters(bytes, book);
+      final parsePath = destination.path;
+
+      final parsed = await Isolate.run(() async {
+        final bytes = await File(parsePath).readAsBytes();
+        final epub = await _readEpub(bytes);
+        final chapters = _readOrderedChapters(bytes, epub);
+
+        return (title: epub?.Title?.trim(), chapters: chapters);
+      });
+
+      final chapters = parsed.chapters;
 
       if (chapters.isEmpty) {
         throw const FormatException('No readable chapters.');
       }
 
-      final title = book?.Title?.trim();
+      final title = parsed.title;
 
       return LocalEpubBook(
         id: id,
@@ -119,9 +128,15 @@ class EpubStorage {
     }
   }
 
-  Future<EpubBook?> _readEpub(List<int> bytes) async {
+  static Future<EpubBook?> _readEpub(List<int> bytes) async {
     try {
       return await EpubReader.readBook(bytes);
+    } on RangeError catch (error) {
+      if (kDebugMode) {
+        log('EPUB navigation reader failed: $error', name: 'epub.storage');
+      }
+
+      return null;
     } on Exception catch (error) {
       if (kDebugMode) {
         log(
@@ -134,7 +149,10 @@ class EpubStorage {
     }
   }
 
-  List<ReaderChapter> _readOrderedChapters(List<int> bytes, EpubBook? book) {
+  static List<ReaderChapter> _readOrderedChapters(
+    List<int> bytes,
+    EpubBook? book,
+  ) {
     try {
       final ordered = EpubSpineParser.parse(bytes);
 
@@ -157,7 +175,7 @@ class EpubStorage {
     return _extractFromArchive(bytes);
   }
 
-  List<ReaderChapter> _extractChapters(EpubBook book) {
+  static List<ReaderChapter> _extractChapters(EpubBook book) {
     final result = <ReaderChapter>[];
     final seen = <String>{};
 
@@ -215,7 +233,7 @@ class EpubStorage {
     return List<ReaderChapter>.unmodifiable(result);
   }
 
-  List<ReaderChapter> _extractFromArchive(List<int> bytes) {
+  static List<ReaderChapter> _extractFromArchive(List<int> bytes) {
     final archive = ZipDecoder().decodeBytes(bytes);
     final result = <ReaderChapter>[];
     final seen = <String>{};
@@ -275,14 +293,42 @@ class EpubStorage {
     return List<ReaderChapter>.unmodifiable(result);
   }
 
-  Future<List<ReaderChapter>> readChapters(LocalEpubBook book) async {
-    final directory = await _directory();
-    final file = File('${directory.path}/${book.fileName}');
+  static Future<List<ReaderChapter>> _parseFile(String path) async {
+    final bytes = await File(path).readAsBytes();
 
-    final bytes = await file.readAsBytes();
+    try {
+      final ordered = EpubSpineParser.parse(bytes);
+
+      if (ordered.isNotEmpty) {
+        return ordered;
+      }
+    } on Exception catch (error) {
+      if (kDebugMode) {
+        log(
+          'EPUB spine parser failed: ${error.runtimeType}',
+          name: 'epub.storage',
+        );
+      }
+    }
+
     final epub = await _readEpub(bytes);
 
-    return _readOrderedChapters(bytes, epub);
+    if (epub != null) {
+      final chapters = _extractChapters(epub);
+
+      if (chapters.isNotEmpty) {
+        return chapters;
+      }
+    }
+
+    return _extractFromArchive(bytes);
+  }
+
+  Future<List<ReaderChapter>> readChapters(LocalEpubBook book) async {
+    final directory = await _directory();
+    final path = '${directory.path}/${book.fileName}';
+
+    return Isolate.run(() => _parseFile(path));
   }
 
   Future<List<LocalEpubBook>> loadBooks() async {
