@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/local_epub_book.dart';
-import '../models/epub_page.dart';
-import 'epub_paginator.dart';
 import '../models/reader_chapter.dart';
+import '../models/epub_page.dart';
 import 'epub_library_notifier.dart';
+import 'responsive_epub_paginator.dart';
 
 class EpubReaderScreen extends StatefulWidget {
   final LocalEpubBook book;
@@ -20,13 +20,14 @@ class EpubReaderScreen extends StatefulWidget {
 
 class _EpubReaderScreenState extends State<EpubReaderScreen> {
   late Future<List<ReaderChapter>> _chapters;
-  List<EpubPage> _pages = [];
-  List<ReaderChapter>? _cachedChapters;
 
+  Future<List<EpubPage>>? _pagination;
   Object? _paginationKey;
 
-  int _totalCharacters = 0;
+  int _generation = 0;
   int _totalWords = 0;
+
+  List<ReaderChapter>? _countedChapters;
 
   @override
   void initState() {
@@ -35,20 +36,96 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
     _chapters = context.read<EpubLibraryNotifier>().readChapters(widget.book);
   }
 
-  void _changeChapter(int index) {
-    if (_pages.isEmpty) return;
-
-    final pageIndex = _pages.indexWhere((page) => page.chapterIndex == index);
-
-    if (pageIndex >= 0) {
-      _goToPage(pageIndex);
-    }
+  TextStyle _readingStyle(LocalEpubBook book) {
+    return TextStyle(
+      inherit: false,
+      fontFamily: 'serif',
+      fontSize: book.fontSize,
+      fontWeight: FontWeight.normal,
+      color: Theme.of(context).colorScheme.onSurface,
+      decoration: TextDecoration.none,
+      letterSpacing: 0,
+      wordSpacing: 0,
+      height: 1.7,
+    );
   }
 
-  void _goToPage(int index) {
-    if (index < 0 || index >= _pages.length) return;
+  Future<List<EpubPage>> _calculatePages({
+    required List<ReaderChapter> chapters,
+    required double width,
+    required double height,
+    required TextStyle style,
+    required TextScaler scaler,
+    required TextDirection direction,
+    required int generation,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
 
-    final page = _pages[index];
+    if (!mounted || generation != _generation) {
+      return [];
+    }
+
+    if (!identical(_countedChapters, chapters)) {
+      _totalWords = chapters.fold<int>(
+        0,
+        (sum, chapter) => sum + RegExp(r'\S+').allMatches(chapter.text).length,
+      );
+
+      _countedChapters = chapters;
+    }
+
+    return ResponsiveEpubPaginator.paginate(
+      chapters: chapters,
+      width: width,
+      height: height,
+      style: style,
+      textScaler: scaler,
+      textDirection: direction,
+      isCancelled: () => !mounted || generation != _generation,
+    );
+  }
+
+  Future<List<EpubPage>> _getPagination(
+    LocalEpubBook book,
+    List<ReaderChapter> chapters,
+    double width,
+    double height,
+  ) {
+    final style = _readingStyle(book);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+
+    final key = (chapters, width, height, style, scaler, direction);
+
+    final existing = _pagination;
+
+    if (_paginationKey == key && existing != null) {
+      return existing;
+    }
+
+    _paginationKey = key;
+
+    final future = _calculatePages(
+      chapters: chapters,
+      width: width,
+      height: height,
+      style: style,
+      scaler: scaler,
+      direction: direction,
+      generation: ++_generation,
+    );
+
+    _pagination = future;
+
+    return future;
+  }
+
+  void _goToPage(List<EpubPage> pages, int index) {
+    if (pages.isEmpty || index < 0 || index >= pages.length) {
+      return;
+    }
+
+    final page = pages[index];
 
     unawaited(
       context.read<EpubLibraryNotifier>().changeReadingPosition(
@@ -56,7 +133,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
         chapter: page.chapterIndex,
         characterOffset: page.startOffset,
         readCharacters: page.globalEndOffset,
-        totalCharacters: _totalCharacters,
+        totalCharacters: pages.last.globalEndOffset,
       ),
     );
   }
@@ -64,6 +141,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
   Future<void> _showChapters(
     LocalEpubBook book,
     List<ReaderChapter> chapters,
+    List<EpubPage> pages,
     bool bookmarksOnly,
   ) async {
     final indexes = bookmarksOnly
@@ -111,7 +189,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
 
     if (!mounted || selected == null) return;
 
-    _changeChapter(selected);
+    final pageIndex = ResponsiveEpubPaginator.findPage(pages, selected, 0);
+
+    _goToPage(pages, pageIndex);
   }
 
   Widget _fontControls(LocalEpubBook book) {
@@ -140,8 +220,14 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
     );
   }
 
-  Widget _toolbar(LocalEpubBook book, List<ReaderChapter> chapters, int index) {
+  Widget _toolbar(
+    LocalEpubBook book,
+    List<ReaderChapter> chapters,
+    List<EpubPage> pages,
+  ) {
     final state = context.read<EpubLibraryNotifier>();
+
+    final chapter = book.currentChapter.clamp(0, chapters.length - 1).toInt();
 
     return Wrap(
       alignment: WrapAlignment.spaceEvenly,
@@ -150,167 +236,101 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
         IconButton(
           tooltip: 'Contents',
           icon: const Icon(Icons.list),
-          onPressed: () => unawaited(_showChapters(book, chapters, false)),
+          onPressed: pages.isEmpty
+              ? null
+              : () => unawaited(_showChapters(book, chapters, pages, false)),
         ),
         _fontControls(book),
         IconButton(
           tooltip: 'Bookmarks',
           icon: const Icon(Icons.bookmarks_outlined),
-          onPressed: () => unawaited(_showChapters(book, chapters, true)),
+          onPressed: pages.isEmpty
+              ? null
+              : () => unawaited(_showChapters(book, chapters, pages, true)),
         ),
         IconButton(
           tooltip: 'Toggle bookmark',
           icon: Icon(
-            book.bookmarks.contains(index)
+            book.bookmarks.contains(chapter)
                 ? Icons.bookmark
                 : Icons.bookmark_border,
           ),
-          onPressed: () => unawaited(state.toggleBookmark(book.id, index)),
+          onPressed: pages.isEmpty
+              ? null
+              : () => unawaited(state.toggleBookmark(book.id, chapter)),
         ),
       ],
     );
   }
 
-  TextStyle _readingStyle(LocalEpubBook book) {
-    return TextStyle(
-      inherit: false,
-      fontFamily: 'serif',
-      fontSize: book.fontSize,
-      fontWeight: FontWeight.normal,
-      fontStyle: FontStyle.normal,
-      color: Theme.of(context).colorScheme.onSurface,
-      decoration: TextDecoration.none,
-      letterSpacing: 0,
-      wordSpacing: 0,
-      height: 1.7,
-    );
-  }
-
-  Widget _pageText(EpubPage page, TextStyle style, int index) {
+  Widget _pageText(LocalEpubBook book, List<EpubPage> pages, int index) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragEnd: (details) {
         final velocity = details.primaryVelocity ?? 0;
 
         if (velocity < -100) {
-          _goToPage(index + 1);
+          _goToPage(pages, index + 1);
         } else if (velocity > 100) {
-          _goToPage(index - 1);
+          _goToPage(pages, index - 1);
         }
       },
-      child: SizedBox.expand(
-        child: SingleChildScrollView(
-          key: ValueKey('${page.chapterIndex}-${page.startOffset}'),
-          padding: const EdgeInsets.all(20),
-          child: Text(page.text, style: style),
-        ),
+      child: SingleChildScrollView(
+        key: ValueKey((index, book.fontSize)),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Text(pages[index].text, style: _readingStyle(book)),
       ),
     );
   }
 
-  void _ensurePagination(
-    List<ReaderChapter> chapters,
-    BoxConstraints constraints,
-    LocalEpubBook book,
-    TextStyle style,
-  ) {
-    final width = (constraints.maxWidth - 40).clamp(40.0, 10000.0).toDouble();
-
-    final height = (constraints.maxHeight - 44)
-        .clamp(100.0, 10000.0)
-        .toDouble();
-
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-
-    final key = (width, height, style, scaler, direction);
-
-    if (_paginationKey == key && identical(_cachedChapters, chapters)) {
-      return;
-    }
-
-    if (!identical(_cachedChapters, chapters)) {
-      _totalCharacters = chapters.fold<int>(
-        0,
-        (sum, chapter) => sum + chapter.text.length,
-      );
-
-      _totalWords = chapters.fold<int>(
-        0,
-        (sum, chapter) => sum + RegExp(r'\S+').allMatches(chapter.text).length,
-      );
-    }
-
-    _pages = EpubPaginator.paginate(
-      chapters: chapters,
-      width: width,
-      height: height,
-      style: style,
-      textScaler: scaler,
-      textDirection: direction,
-    );
-
-    _paginationKey = key;
-    _cachedChapters = chapters;
-  }
-
   String _remainingTime(double progress) {
-    final remainingWords = (_totalWords * (1 - progress)).round();
-
-    final minutes = (remainingWords / 200).ceil();
-
-    if (minutes < 60) {
-      return '~$minutes min left';
-    }
+    final minutes = (_totalWords * (1 - progress) / 200).ceil();
 
     final hours = minutes ~/ 60;
     final remainder = minutes % 60;
 
-    return '~${hours}h ${remainder}m left';
+    return hours > 0 ? '~${hours}h ${remainder}m left' : '~${remainder}m left';
   }
 
-  Widget _navigation(int index, int total) {
-    final page = _pages[index];
+  Widget _navigation(List<EpubPage> pages, int index) {
+    final total = pages.last.globalEndOffset;
 
-    final progress = _totalCharacters == 0
+    final progress = total <= 0
         ? 0.0
-        : (page.globalEndOffset / _totalCharacters).clamp(0.0, 1.0).toDouble();
+        : (pages[index].globalEndOffset / total).clamp(0.0, 1.0).toDouble();
 
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
           LinearProgressIndicator(value: progress),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                tooltip: 'Previous page',
-                onPressed: index == 0 ? null : () => _goToPage(index - 1),
+                onPressed: index == 0
+                    ? null
+                    : () => _goToPage(pages, index - 1),
                 icon: const Icon(Icons.chevron_left),
               ),
               Expanded(
                 child: Text(
-                  'Page ${index + 1} of $total',
+                  'Page ${index + 1} of ${pages.length}',
                   textAlign: TextAlign.center,
                 ),
               ),
               IconButton(
-                tooltip: 'Next page',
-                onPressed: index == total - 1
+                onPressed: index >= pages.length - 1
                     ? null
-                    : () => _goToPage(index + 1),
+                    : () => _goToPage(pages, index + 1),
                 icon: const Icon(Icons.chevron_right),
               ),
             ],
           ),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12,
-            children: [
-              Text('${(progress * 100).toStringAsFixed(1)}% read'),
-              Text(_remainingTime(progress)),
-            ],
+          Text(
+            '${(progress * 100).toStringAsFixed(1)}% read'
+            ' · ${_remainingTime(progress)}',
+            textAlign: TextAlign.center,
           ),
           Text('$_totalWords words'),
         ],
@@ -318,101 +338,117 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
     );
   }
 
-  Widget _reader(LocalEpubBook book, List<ReaderChapter> chapters) {
-    final chapterIndex = book.currentChapter
-        .clamp(0, chapters.length - 1)
-        .toInt();
-
-    final style = _readingStyle(book);
-
-    return LayoutBuilder(
-      builder: (context, outerConstraints) {
-        return Column(
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: outerConstraints.maxHeight * 0.28,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    _toolbar(book, chapters, chapterIndex),
-                    Text(
-                      'Chapter ${chapterIndex + 1}'
-                      ' of ${chapters.length}',
-                    ),
-                    Text(
-                      chapters[chapterIndex].title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return _paginatedContent(book, chapters, constraints, style);
-                },
-              ),
-            ),
-          ],
-        );
-      },
+  Widget _loadingPages() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text('Preparing pages...'),
+        ],
+      ),
     );
   }
 
-  Widget _paginatedContent(
+  Widget _readerBody(
     LocalEpubBook book,
     List<ReaderChapter> chapters,
-    BoxConstraints constraints,
-    TextStyle style,
+    AsyncSnapshot<List<EpubPage>> snapshot,
+    double headerHeight,
+    double footerHeight,
   ) {
-    final footerHeight = (constraints.maxHeight * 0.25)
-        .clamp(0.0, 120.0)
-        .toDouble();
+    final pages = snapshot.connectionState == ConnectionState.done
+        ? snapshot.data ?? <EpubPage>[]
+        : <EpubPage>[];
 
-    final readingHeight = constraints.maxHeight - footerHeight;
+    final ready = pages.isNotEmpty;
 
-    _ensurePagination(
-      chapters,
-      BoxConstraints.tightFor(
-        width: constraints.maxWidth,
-        height: readingHeight,
-      ),
-      book,
-      style,
-    );
-
-    if (_pages.isEmpty) {
-      return const Center(child: Text('No readable pages.'));
-    }
-
-    final index = EpubPaginator.findPage(
-      _pages,
-      book.currentChapter,
-      book.characterOffset,
-    );
+    final index = ready
+        ? ResponsiveEpubPaginator.findPage(
+            pages,
+            book.currentChapter,
+            book.characterOffset,
+          )
+        : 0;
 
     return Column(
       children: [
-        Expanded(child: _pageText(_pages[index], style, index)),
+        SizedBox(
+          height: headerHeight,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                _toolbar(book, chapters, pages),
+                Text(
+                  chapters[book.currentChapter
+                          .clamp(0, chapters.length - 1)
+                          .toInt()]
+                      .title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: snapshot.hasError
+              ? _errorView()
+              : ready
+              ? _pageText(book, pages, index)
+              : snapshot.connectionState == ConnectionState.done
+              ? const Center(child: Text('No readable text.'))
+              : _loadingPages(),
+        ),
         SizedBox(
           height: footerHeight,
-          child: SingleChildScrollView(
-            child: _navigation(index, _pages.length),
-          ),
+          child: ready
+              ? SingleChildScrollView(child: _navigation(pages, index))
+              : const SizedBox.shrink(),
         ),
       ],
     );
   }
 
+  Widget _reader(LocalEpubBook book, List<ReaderChapter> chapters) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final headerHeight = (constraints.maxHeight * 0.24)
+            .clamp(0.0, 110.0)
+            .toDouble();
+
+        final footerHeight = (constraints.maxHeight * 0.28)
+            .clamp(0.0, 125.0)
+            .toDouble();
+
+        final width = (constraints.maxWidth - 40)
+            .clamp(1.0, 10000.0)
+            .toDouble();
+
+        final height =
+            (constraints.maxHeight - headerHeight - footerHeight - 32)
+                .clamp(1.0, 10000.0)
+                .toDouble();
+
+        final future = _getPagination(book, chapters, width, height);
+
+        return FutureBuilder<List<EpubPage>>(
+          future: future,
+          builder: (context, snapshot) =>
+              _readerBody(book, chapters, snapshot, headerHeight, footerHeight),
+        );
+      },
+    );
+  }
+
   void _retry() {
     setState(() {
+      _generation++;
+      _pagination = null;
+      _paginationKey = null;
+
       _chapters = context.read<EpubLibraryNotifier>().readChapters(widget.book);
     });
   }
@@ -433,16 +469,19 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<EpubLibraryNotifier>();
+
     final book = state.findBook(widget.book.id) ?? widget.book;
 
     return Scaffold(
-      appBar: AppBar(title: Text(book.title)),
+      appBar: AppBar(
+        title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
       body: SafeArea(
         child: FutureBuilder<List<ReaderChapter>>(
           future: _chapters,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return _loadingPages();
             }
 
             final chapters = snapshot.data;
@@ -461,5 +500,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
   }
 }
