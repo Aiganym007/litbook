@@ -15,7 +15,9 @@ class LibraryItemCard extends StatelessWidget {
   });
 
   Widget _cover(ThemeData theme) {
-    return Container(
+    final url = item.coverUrl;
+
+    final placeholder = Container(
       width: 48,
       height: 70,
       decoration: BoxDecoration(
@@ -26,6 +28,21 @@ class LibraryItemCard extends StatelessWidget {
         Icons.menu_book_rounded,
         size: 28,
         color: theme.colorScheme.onPrimaryContainer,
+      ),
+    );
+
+    if (url == null || url.trim().isEmpty) {
+      return placeholder;
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Image.network(
+        url,
+        width: 48,
+        height: 70,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
       ),
     );
   }
